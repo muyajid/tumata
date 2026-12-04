@@ -1,12 +1,9 @@
 import logger from "../configs/logger";
-import { UserRole } from "../modules/user/user.dto";
 import jwt from "jsonwebtoken";
-import { AuthRequest } from "./auth.util";
+import { AuthRequest, AuthUser } from "./auth.util";
 
 interface UserPayload {
   id: string;
-  username: string;
-  role: UserRole;
 }
 
 const JWT_SECRET = String(process.env.JWT_SECRET);
@@ -33,6 +30,10 @@ export const verifAuthToken = (token: string): UserPayload | null => {
   }
 };
 
-export const getUserPayload = (req: AuthRequest): UserPayload => {
+export const getUserPayload = (req: AuthRequest): AuthUser => {
+  if (!req.user) {
+    throw new Error("User belum terautentikasi");
+  }
+
   return req.user;
 };

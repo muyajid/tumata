@@ -10,6 +10,7 @@ import {
   GetUserReq,
   GetUserRes,
   ImportUserRes,
+  importUserSchema,
   PatchUserReq,
   postUserSchema,
   SkippedUser,
@@ -22,6 +23,7 @@ import {
   RowError,
   validateRows,
 } from "../../utils/xlsx.util";
+import { departments } from "../../db/schema";
 
 export const createUser = async (py: CreateUserReq): Promise<UserRes> => {
   try {
@@ -53,6 +55,22 @@ export const createUser = async (py: CreateUserReq): Promise<UserRes> => {
       throw createError(409, "User sudah terdaftar", duplicateFields);
     }
 
+    let department = null;
+    if (py.departmentId) {
+      const [found] = await db
+        .select({
+          id: departments.id,
+          name: departments.name,
+          code: departments.code,
+        })
+        .from(departments)
+        .where(eq(departments.id, py.departmentId))
+        .limit(1);
+
+      if (!found) throw createError(404, "Department tidak di temukan");
+      department = found;
+    }
+
     const password: string = createUserPassword();
 
     const [user] = await db
@@ -63,6 +81,7 @@ export const createUser = async (py: CreateUserReq): Promise<UserRes> => {
         phone: py.phone,
         role: py.role,
         password: await hashPassword(password),
+        departmentId: py.departmentId ?? null,
       })
       .returning({
         id: users.id,
@@ -78,7 +97,7 @@ export const createUser = async (py: CreateUserReq): Promise<UserRes> => {
       username: py.username,
     });
 
-    return user;
+    return { ...user, department };
   } catch (err: any) {
     logger.error(err, "Create user error");
     throw err;
@@ -111,8 +130,14 @@ export const getUsers = async (py: GetUserReq): Promise<GetUserRes> => {
           phone: users.phone,
           role: users.role,
           isActive: users.isActive,
+          department: {
+            id: departments.id,
+            name: departments.name,
+            code: departments.code,
+          },
         })
         .from(users)
+        .leftJoin(departments, eq(users.departmentId, departments.id))
         .where(whereCondition)
         .orderBy(asc(users.createdAt))
         .limit(limit)
@@ -189,6 +214,53 @@ const checkDuplicateField = (data: CreateUserReq[]) => {
   }
 };
 
+const validateDepartments = async (data: CreateUserReq[]) => {
+  const codes = [
+    ...new Set(
+      data
+        .map((item) => item.department)
+        .filter((code): code is string => Boolean(code)),
+    ),
+  ];
+
+  if (codes.length === 0) return data;
+
+  const foundDepartments = await db
+    .select({
+      id: departments.id,
+      code: departments.code,
+    })
+    .from(departments)
+    .where(inArray(departments.code, codes));
+
+  const departmentMap = new Map(
+    foundDepartments.map((item) => [item.code, item.id]),
+  );
+
+  const errors: RowError[] = [];
+
+  data.forEach((item, index) => {
+    if (item.department && !departmentMap.has(item.department)) {
+      errors.push({
+        row: index + 2,
+        field: "department",
+        message: `Department dengan kode ${item.department} tidak ditemukan`,
+      });
+    }
+  });
+
+  if (errors.length > 0) {
+    throw createError(400, "Validasi department gagal", errors);
+  }
+
+  return data.map((item) => ({
+    ...item,
+    departmentId: item.department
+      ? departmentMap.get(item.department)
+      : undefined,
+  }));
+};
+
 const prepareUsers = async (data: CreateUserReq[]) => {
   const prepared = [];
 
@@ -203,6 +275,7 @@ const prepareUsers = async (data: CreateUserReq[]) => {
         phone: item.phone,
         password: await hashPassword(plainPassword),
         role: item.role,
+        departmentId: item.departmentId ?? null,
       },
     });
   }
@@ -218,11 +291,15 @@ export const importUser = async (data: Buffer): Promise<ImportUserRes> => {
 
     if (usersJson.length <= 0)
       throw createError(400, "File data pengguna kosong");
+
     if (usersJson.length > MAX_ROW) {
       throw createError(400, `Maksimal import ${MAX_ROW} data dalam satu file`);
     }
-    const rows = validateRows<CreateUserReq>(usersJson, postUserSchema);
+
+    const rows = validateRows<CreateUserReq>(usersJson, importUserSchema);
     checkDuplicateField(rows);
+
+    const validatedUsers = await validateDepartments(rows);
 
     const existUsers = await db
       .select({
@@ -235,30 +312,34 @@ export const importUser = async (data: Buffer): Promise<ImportUserRes> => {
         or(
           inArray(
             users.username,
-            rows.map((i) => i.username),
+            validatedUsers.map((i) => i.username),
           ),
           inArray(
             users.email,
-            rows.map((i) => i.email),
+            validatedUsers.map((i) => i.email),
           ),
           inArray(
             users.phone,
-            rows.map((i) => i.phone),
+            validatedUsers.map((i) => i.phone),
           ),
         ),
       );
 
-    const existUsernames = new Set(existUsers.map((u) => u.username));
-    const existEmails = new Set(existUsers.map((u) => u.email));
+    const existUsernames = new Set(
+      existUsers.map((u) => u.username.toLowerCase()),
+    );
+
+    const existEmails = new Set(existUsers.map((u) => u.email.toLowerCase()));
+
     const existPhones = new Set(existUsers.map((u) => u.phone));
 
     const skippedUsers: SkippedUser[] = [];
     const createdUsers: CreateUserReq[] = [];
 
-    rows.forEach((user, index) => {
+    validatedUsers.forEach((user, index) => {
       const reasons: string[] = [];
-      if (existUsernames.has(user.username.toLowerCase()))
-        reasons.push("Username");
+
+      if (existUsernames.has(user.username)) reasons.push("Username");
       if (existEmails.has(user.email.toLowerCase())) reasons.push("Email");
       if (existPhones.has(user.phone)) reasons.push("Nomor HP");
 
@@ -286,13 +367,14 @@ export const importUser = async (data: Buffer): Promise<ImportUserRes> => {
         });
       }
     }
+
     return {
       totalData: rows.length,
       created: createdUsers.length,
       skipped: skippedUsers.length,
-      skippedUsers: skippedUsers,
+      skippedUsers,
     };
-  } catch (err: any) {
+  } catch (err) {
     logger.error(err, "Import user error");
     throw err;
   }
@@ -323,26 +405,61 @@ export const exportUsers = async (role?: UserRole): Promise<Buffer> => {
   }
 };
 
-export const patchUserById = async (py: PatchUserReq): Promise<UserRes> => {
+export const patchUserById = async (py: PatchUserReq) => {
   try {
-    const [user] = await db
-      .update(users)
-      .set({ ...py })
+    const [exist] = await db
+      .select()
+      .from(users)
       .where(eq(users.id, py.id))
-      .returning({
-        id: users.id,
-        username: users.username,
-        email: users.email,
-        phone: users.phone,
-        role: users.role,
-      });
+      .limit(1);
 
-    if (!user) {
+    if (!exist) {
       throw createError(404, "Pengguna tidak ditemukan");
     }
-    return user;
-  } catch (err: any) {
-    logger.error(err, "Patch user error");
+
+    const role = py.role ?? exist.role;
+    const departmentId =
+      role === "Super Admin"
+        ? null
+        : py.departmentId !== undefined
+          ? py.departmentId
+          : exist.departmentId;
+
+    if (role === "Super Admin" && departmentId !== null) {
+      throw createError(403, "Super Admin tidak boleh memiliki department");
+    }
+
+    if (role === "Admin" && !departmentId) {
+      throw createError(400, "Admin wajib memiliki department");
+    }
+
+    if (departmentId) {
+      const [department] = await db
+        .select({ id: departments.id })
+        .from(departments)
+        .where(eq(departments.id, departmentId))
+        .limit(1);
+
+      if (!department) {
+        throw createError(404, "Department tidak ditemukan");
+      }
+    }
+
+    const [user] = await db
+      .update(users)
+      .set({
+        ...py,
+        departmentId,
+      })
+      .where(eq(users.id, py.id))
+      .returning();
+
+    return {
+      ...py,
+      updatedAt: user.updatedAt,
+    };
+  } catch (err) {
+    logger.error(err, "Patch user by id error");
     throw err;
   }
 };
