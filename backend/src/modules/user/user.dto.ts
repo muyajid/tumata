@@ -30,6 +30,7 @@ export interface GetUserReq {
   page: number;
   search?: string;
   role?: UserRole;
+  departmentId?: string;
 }
 
 export interface GetUserRes {
@@ -138,7 +139,7 @@ export const importUserSchema = Joi.object({
         "any.required": "Department wajib diisi",
       }),
 
-      otherwise: Joi.string().trim().optional(),
+      otherwise: Joi.string().trim().allow("").optional(),
     }),
   }),
 });

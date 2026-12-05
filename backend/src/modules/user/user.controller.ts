@@ -26,14 +26,19 @@ export const userCreate = asyncHandler(async (req: Request, res: Response) => {
 export const userGet = asyncHandler(async (req: Request, res: Response) => {
   const limit = Number(req.query.limit) || 10;
   const page = Number(req.query.page) || 1;
-  const { search, role } = req.query;
+  const { search, role, departmentId } = req.query;
+  const auth = getUserPayload(req);
 
-  const result = await getUsers({
-    limit,
-    page,
-    search: search as string,
-    role: role as UserRole,
-  });
+  const result = await getUsers(
+    {
+      limit,
+      page,
+      search: search as string,
+      role: role as UserRole,
+      departmentId: departmentId as string,
+    },
+    auth,
+  );
   return res.status(200).json({
     success: true,
     message: "User data retrivied successfully",
@@ -58,7 +63,7 @@ export const userImport = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const userExport = asyncHandler(async (req: Request, res: Response) => {
-  const role = req.query.role as UserRole | undefined;
+  const { role, departmentId } = req.query;
 
   res.setHeader(
     "Content-Type",
@@ -69,7 +74,10 @@ export const userExport = asyncHandler(async (req: Request, res: Response) => {
     'attachment; filename="datapengguna.xlsx"',
   );
 
-  const file = await exportUsers(role);
+  const file = await exportUsers(
+    role as UserRole | undefined,
+    departmentId as string | undefined,
+  );
   return res.send(file);
 });
 

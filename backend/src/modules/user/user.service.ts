@@ -3,7 +3,11 @@ import { db } from "../../configs/db.config";
 import logger from "../../configs/logger";
 import { users } from "../../db/schema/user.schema";
 import { createError } from "../../exceptions/error.exception";
-import { createUserPassword, hashPassword } from "../../utils/auth.util";
+import {
+  AuthUser,
+  createUserPassword,
+  hashPassword,
+} from "../../utils/auth.util";
 import { sendCredential } from "../mail/mail.service";
 import {
   CreateUserReq,
@@ -12,7 +16,6 @@ import {
   ImportUserRes,
   importUserSchema,
   PatchUserReq,
-  postUserSchema,
   SkippedUser,
   UserRes,
   UserRole,
@@ -104,9 +107,12 @@ export const createUser = async (py: CreateUserReq): Promise<UserRes> => {
   }
 };
 
-export const getUsers = async (py: GetUserReq): Promise<GetUserRes> => {
+export const getUsers = async (
+  py: GetUserReq,
+  auth: AuthUser,
+): Promise<GetUserRes> => {
   try {
-    const { limit, page, search, role } = py;
+    const { limit, page, search, role, departmentId } = py;
 
     const whereCondition = and(
       search
@@ -117,6 +123,11 @@ export const getUsers = async (py: GetUserReq): Promise<GetUserRes> => {
           )
         : undefined,
       role ? eq(users.role, role) : undefined,
+      auth.role === "Admin"
+        ? eq(users.departmentId, auth.department!.id)
+        : departmentId
+          ? eq(users.departmentId, departmentId)
+          : undefined,
     );
 
     const skip = (page - 1) * limit;
@@ -359,13 +370,13 @@ export const importUser = async (data: Buffer): Promise<ImportUserRes> => {
 
       await db.insert(users).values(preparedUsers.map((i) => i.data));
 
-      for (const i of preparedUsers) {
-        await sendCredential({
-          to: i.data.email,
-          username: i.data.username,
-          password: i.plainPassword,
-        });
-      }
+      // for (const i of preparedUsers) {
+      //   await sendCredential({
+      //     to: i.data.email,
+      //     username: i.data.username,
+      //     password: i.plainPassword,
+      //   });
+      // }
     }
 
     return {
@@ -380,18 +391,28 @@ export const importUser = async (data: Buffer): Promise<ImportUserRes> => {
   }
 };
 
-export const exportUsers = async (role?: UserRole): Promise<Buffer> => {
+export const exportUsers = async (
+  role?: UserRole,
+  departmentId?: string,
+): Promise<Buffer> => {
   try {
-    const query = db
+    const conditions = and(
+      role ? eq(users.role, role) : undefined,
+      departmentId ? eq(users.departmentId, departmentId) : undefined,
+    );
+
+    const data = await db
       .select({
         username: users.username,
         email: users.email,
         phone: users.phone,
         role: users.role,
+        department: departments.code,
       })
-      .from(users);
-
-    const data = role ? await query.where(eq(users.role, role)) : await query;
+      .from(users)
+      .leftJoin(departments, eq(users.departmentId, departments.id))
+      .where(conditions)
+      .orderBy(asc(users.createdAt));
 
     const exportData = data.map((user, index) => ({
       no: index + 1,
