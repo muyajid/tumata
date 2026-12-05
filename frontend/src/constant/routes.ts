@@ -1,0 +1,17 @@
+export const ROUTES = {
+  LOGIN: '/login',
+  DASHBOARD: '/',
+  FORBIDDEN: '/403',
+  USERS: '/users',
+  INVENTORY: {
+    ITEMS: '/inventory/items',
+    DEPARTMENTS: '/inventory/departments',
+    LOCATIONS: '/inventory/locations',
+    ARCHIVE: '/inventory/archive',
+  },
+  LOANS: '/loans',
+  DAMAGE_REPORTS: '/damage-reports',
+  CATALOG: '/catalog',
+  MY_LOANS: '/my-loans',
+  MY_DAMAGE_REPORTS: '/my-damage-reports',
+} as const
