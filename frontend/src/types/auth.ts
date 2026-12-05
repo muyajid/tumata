@@ -1,5 +1,6 @@
 import type { Role } from '../constant/role'
 import type { ApiSuccessResponse } from './api'
+import type { DepartmentSummary } from './department'
 
 export interface LoginRequest {
   username: string
@@ -13,12 +14,6 @@ export interface LoginData {
 
 export type LoginResponse = ApiSuccessResponse<LoginData>
 
-export interface UserDepartment {
-  id: string
-  name: string
-  code: string
-}
-
 export interface CurrentUser {
   id: string
   username: string
@@ -26,7 +21,7 @@ export interface CurrentUser {
   phone: string
   role: Role
   isActive: boolean
-  department: UserDepartment | null
+  department: DepartmentSummary | null
 }
 
 // Backend mengirim key `succes` (typo) pada response /auth/me.

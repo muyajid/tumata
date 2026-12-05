@@ -28,7 +28,9 @@ export function AppRoutes() {
           <Route path={ROUTES.DASHBOARD} element={<DashboardPage />} />
 
           <Route
-            element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]} />}
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]} />
+            }
           >
             <Route path={ROUTES.USERS} element={<UsersPage />} />
           </Route>

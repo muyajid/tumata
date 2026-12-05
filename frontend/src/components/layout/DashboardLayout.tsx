@@ -40,7 +40,7 @@ export function DashboardLayout() {
         />
       ) : null}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         <Topbar onOpenSidebar={() => setIsSidebarOpen(true)} />
         <main className="flex-1 p-3 sm:p-4 lg:p-5">
           <Outlet />

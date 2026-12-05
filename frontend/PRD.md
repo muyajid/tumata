@@ -63,11 +63,12 @@
 - Halaman/aksi yang tidak sesuai role harus diblokir.
 - Admin hanya melihat dan mengelola data department miliknya.
 
-### FR-2: Kelola Data Pengguna *(Super Admin)*
+### FR-2: Kelola Data Pengguna *(Super Admin; Admin hanya lihat)*
 - Tambah pengguna.
 - Import pengguna (file).
 - Edit data pengguna.
 - Export data pengguna.
+- Lihat data pengguna
 
 ### FR-3: Kelola Inventaris *(Super Admin; Admin hanya lihat dan export)*
 - Tambah department.

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Package } from 'lucide-react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { Alert } from '../../components/common/Alert'
 import { Button } from '../../components/common/Button'
 import { Input } from '../../components/common/Input'
@@ -20,7 +20,6 @@ interface LoginFieldErrors {
 export function LoginPage() {
   const { login, isAuthenticated, isLoading } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
   const [form, setForm] = useState<LoginRequest>({
     username: '',
     password: '',
@@ -28,12 +27,6 @@ export function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({})
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const locationState = location.state as { from?: unknown } | null
-  const redirectTo =
-    typeof locationState?.from === 'string'
-      ? locationState.from
-      : ROUTES.DASHBOARD
 
   if (isLoading) {
     return (
@@ -44,7 +37,7 @@ export function LoginPage() {
   }
 
   if (isAuthenticated) {
-    return <Navigate to={redirectTo} replace />
+    return <Navigate to={ROUTES.DASHBOARD} replace />
   }
 
   function updateField(field: keyof LoginRequest, value: string): void {
@@ -72,7 +65,7 @@ export function LoginPage() {
     setIsSubmitting(true)
     try {
       await login({ username: form.username.trim(), password: form.password })
-      navigate(redirectTo, { replace: true })
+      navigate(ROUTES.DASHBOARD, { replace: true })
     } catch (error) {
       setErrorMessage(getErrorMessage(error))
     } finally {

@@ -1,4 +1,4 @@
-import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Navigate, Outlet } from 'react-router-dom'
 import { Loader } from '../components/common/Loader'
 import type { Role } from '../constant/role'
 import { ROUTES } from '../constant/routes'
@@ -10,7 +10,6 @@ interface ProtectedRouteProps {
 
 export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
   const { user, isLoading } = useAuth()
-  const location = useLocation()
 
   if (isLoading) {
     return (
@@ -21,9 +20,7 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
   }
 
   if (!user) {
-    return (
-      <Navigate to={ROUTES.LOGIN} replace state={{ from: location.pathname }} />
-    )
+    return <Navigate to={ROUTES.LOGIN} replace />
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {

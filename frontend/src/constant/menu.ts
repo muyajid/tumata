@@ -61,6 +61,12 @@ export const MENU_BY_ROLE: Record<Role, MenuItem[]> = {
   ],
   [ROLES.ADMIN]: [
     { label: 'Dashboard', icon: LayoutDashboard, path: ROUTES.DASHBOARD },
+    {
+      label: 'Pengguna',
+      icon: Users,
+      path: ROUTES.USERS,
+      description: 'Lihat data pengguna department Anda.',
+    },
     inventoryMenu,
     {
       label: 'Peminjaman',
