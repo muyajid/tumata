@@ -1,5 +1,6 @@
-import type { ApiSuccessResponse } from '../types/api'
+import type { ApiSuccessResponse, PaginatedResponse } from '../types/api'
 import type { Department } from '../types/department'
+import type { Item } from '../types/item'
 import type { Location } from '../types/location'
 import { apiRequest } from './api'
 
@@ -85,5 +86,24 @@ export function getLocations(
 
   return apiRequest<ApiSuccessResponse<Location[]>>(
     `/api/inventory/location${query}`,
+  )
+}
+
+export interface GetItemsParams {
+  page: number
+  limit: number
+}
+
+export function getItems({
+  page,
+  limit,
+}: GetItemsParams): Promise<PaginatedResponse<Item>> {
+  const query = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  })
+
+  return apiRequest<PaginatedResponse<Item>>(
+    `/api/inventory/item?${query.toString()}`,
   )
 }
