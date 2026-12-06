@@ -1,7 +1,14 @@
 import type { Role } from '../constant/role'
 import type { ApiSuccessResponse, PaginatedResponse } from '../types/api'
-import type { CreatedUser, UpdatedUser, User } from '../types/user'
-import { apiRequest } from './api'
+import type {
+  CreatedUser,
+  ImportUsersResult,
+  UpdatedUser,
+  User,
+  UserStatusResult,
+} from '../types/user'
+import { apiDownload, apiRequest, apiUpload } from './api'
+import type { DownloadResult } from './api'
 
 export interface GetUsersParams {
   page: number
@@ -63,4 +70,53 @@ export function updateUser(
     method: 'PATCH',
     body: JSON.stringify(payload),
   })
+}
+
+export function updateUserStatus(
+  id: string,
+  isActive: boolean,
+): Promise<ApiSuccessResponse<UserStatusResult>> {
+  return apiRequest<ApiSuccessResponse<UserStatusResult>>(
+    `/api/user/${id}/status`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ isActive }),
+    },
+  )
+}
+
+export function importUsers(
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<ApiSuccessResponse<ImportUsersResult>> {
+  const formData = new FormData()
+  formData.append('xlsx_file', file)
+
+  return apiUpload<ApiSuccessResponse<ImportUsersResult>>(
+    '/api/user/import',
+    formData,
+    { onProgress },
+  )
+}
+
+export interface ExportUsersParams {
+  role?: Role
+  departmentId?: string
+}
+
+export function exportUsers(
+  { role, departmentId }: ExportUsersParams,
+  onProgress?: (percent: number) => void,
+): Promise<DownloadResult> {
+  const query = new URLSearchParams()
+
+  if (role) query.set('role', role)
+  if (departmentId) query.set('departmentId', departmentId)
+
+  const queryString = query.toString()
+
+  return apiDownload(
+    `/api/user/export${queryString ? `?${queryString}` : ''}`,
+    { onProgress },
+  )
 }

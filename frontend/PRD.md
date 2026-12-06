@@ -69,6 +69,7 @@
 - Edit data pengguna.
 - Export data pengguna.
 - Lihat data pengguna
+- Activate dan Un activate pengguna
 
 ### FR-3: Kelola Inventaris *(Super Admin; Admin hanya lihat dan export)*
 - Tambah department.

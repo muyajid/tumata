@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react'
-import { Pencil, Plus, Search, UserX, X } from 'lucide-react'
+import { Download, Plus, Search, Upload, UserX, X } from 'lucide-react'
 import { Alert } from '../../components/common/Alert'
 import { Badge } from '../../components/common/Badge'
 import type { BadgeVariant } from '../../components/common/Badge'
 import { Button } from '../../components/common/Button'
+import { ConfirmDialog } from '../../components/common/ConfirmDialog'
 import { Pagination } from '../../components/common/Pagination'
 import { Select } from '../../components/common/Select'
 import type { SelectOption } from '../../components/common/Select'
@@ -15,9 +16,14 @@ import { useAuth } from '../../hooks/useAuth'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { useDepartments } from '../../hooks/useDepartments'
 import { useUsers } from '../../hooks/useUsers'
-import type { User } from '../../types/user'
+import { updateUserStatus } from '../../services/user'
+import type { ImportUsersResult, User } from '../../types/user'
+import { getErrorMessage } from '../../utils/error'
 import { CreateUserDialog } from './CreateUserDialog'
 import { EditUserDialog } from './EditUserDialog'
+import { ExportUsersDialog } from './ExportUsersDialog'
+import { ImportUsersDialog } from './ImportUsersDialog'
+import { UserActionsMenu } from './UserActionsMenu'
 
 const PAGE_LIMIT = 10
 
@@ -43,7 +49,11 @@ export function UsersPage() {
   const [role, setRole] = useState<Role | ''>('')
   const [departmentId, setDepartmentId] = useState('')
   const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [isImportOpen, setIsImportOpen] = useState(false)
+  const [isExportOpen, setIsExportOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<User | null>(null)
+  const [statusTarget, setStatusTarget] = useState<User | null>(null)
+  const [isStatusUpdating, setIsStatusUpdating] = useState(false)
   const [toast, setToast] = useState<{
     message: string
     variant: ToastVariant
@@ -125,6 +135,37 @@ export function UsersPage() {
     refetch()
   }
 
+  function handleImported(result: ImportUsersResult): void {
+    setToast({
+      message: `Import selesai: ${result.created} pengguna ditambahkan, ${result.skipped} dilewati.`,
+      variant: 'success',
+    })
+    refetch()
+  }
+
+  async function handleToggleStatus(): Promise<void> {
+    if (!statusTarget) return
+
+    const nextActive = !statusTarget.isActive
+    const targetName = statusTarget.username
+
+    setIsStatusUpdating(true)
+    try {
+      await updateUserStatus(statusTarget.id, nextActive)
+      setStatusTarget(null)
+      setToast({
+        message: `Pengguna ${targetName} berhasil ${nextActive ? 'diaktifkan' : 'dinonaktifkan'}.`,
+        variant: 'success',
+      })
+      refetch()
+    } catch (error) {
+      setStatusTarget(null)
+      setToast({ message: getErrorMessage(error), variant: 'error' })
+    } finally {
+      setIsStatusUpdating(false)
+    }
+  }
+
   return (
     <div className="space-y-3">
       <header className="flex flex-wrap items-start justify-between gap-2">
@@ -135,10 +176,26 @@ export function UsersPage() {
           </p>
         </div>
         {isSuperAdmin ? (
-          <Button onClick={() => setIsCreateOpen(true)}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Tambah pengguna
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => setIsExportOpen(true)}
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Export
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => setIsImportOpen(true)}
+            >
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              Import
+            </Button>
+            <Button onClick={() => setIsCreateOpen(true)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Tambah pengguna
+            </Button>
+          </div>
         ) : null}
       </header>
 
@@ -316,18 +373,12 @@ export function UsersPage() {
                       </td>
                       {isSuperAdmin ? (
                         <td className="px-3 py-2 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setEditingUser(userItem)}
-                            aria-label={`Edit ${userItem.username}`}
-                            title="Edit pengguna"
-                            className="rounded-md p-2 text-gray-500 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none"
-                          >
-                            <Pencil
-                              className="h-4 w-4"
-                              aria-hidden="true"
-                            />
-                          </button>
+                          <UserActionsMenu
+                            isActive={userItem.isActive}
+                            username={userItem.username}
+                            onEdit={() => setEditingUser(userItem)}
+                            onToggleStatus={() => setStatusTarget(userItem)}
+                          />
                         </td>
                       ) : null}
                     </tr>
@@ -361,6 +412,22 @@ export function UsersPage() {
         onCreated={handleCreated}
       />
 
+      <ImportUsersDialog
+        open={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        onImported={handleImported}
+      />
+
+      <ExportUsersDialog
+        open={isExportOpen}
+        onClose={() => setIsExportOpen(false)}
+        departments={departments}
+        isDepartmentsLoading={isDepartmentsLoading}
+        onExported={(message) =>
+          setToast({ message, variant: 'success' })
+        }
+      />
+
       {editingUser ? (
         <EditUserDialog
           key={editingUser.id}
@@ -374,6 +441,25 @@ export function UsersPage() {
         message={toast?.message ?? null}
         variant={toast?.variant}
         onClose={closeToast}
+      />
+
+      <ConfirmDialog
+        open={statusTarget !== null}
+        title={
+          statusTarget?.isActive
+            ? 'Nonaktifkan pengguna?'
+            : 'Aktifkan pengguna?'
+        }
+        message={
+          statusTarget?.isActive
+            ? `Pengguna ${statusTarget?.username ?? ''} tidak akan bisa login sampai diaktifkan kembali.`
+            : `Pengguna ${statusTarget?.username ?? ''} akan dapat login kembali setelah diaktifkan.`
+        }
+        confirmLabel={statusTarget?.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+        variant={statusTarget?.isActive ? 'danger' : 'default'}
+        loading={isStatusUpdating}
+        onConfirm={() => void handleToggleStatus()}
+        onCancel={() => setStatusTarget(null)}
       />
     </div>
   )

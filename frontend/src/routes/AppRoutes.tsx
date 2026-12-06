@@ -9,6 +9,7 @@ import { MyDamageReportsPage } from '../pages/damage-reports/MyDamageReportsPage
 import { DashboardPage } from '../pages/dashboard/DashboardPage'
 import { ForbiddenPage } from '../pages/ForbiddenPage'
 import { ArchivePage } from '../pages/inventory/ArchivePage'
+import { DepartmentDetailPage } from '../pages/inventory/DepartmentDetailPage'
 import { DepartmentsPage } from '../pages/inventory/DepartmentsPage'
 import { ItemsPage } from '../pages/inventory/ItemsPage'
 import { LocationsPage } from '../pages/inventory/LocationsPage'
@@ -44,6 +45,10 @@ export function AppRoutes() {
             <Route
               path={ROUTES.INVENTORY.DEPARTMENTS}
               element={<DepartmentsPage />}
+            />
+            <Route
+              path={ROUTES.INVENTORY.DEPARTMENT_DETAIL}
+              element={<DepartmentDetailPage />}
             />
             <Route
               path={ROUTES.INVENTORY.LOCATIONS}

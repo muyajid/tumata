@@ -27,12 +27,10 @@ export interface MenuItem {
 const inventoryMenu: MenuItem = {
   label: 'Inventaris',
   icon: Package,
-  description: 'Barang, department, lokasi, dan arsip unit.',
+  description: 'Data barang dan department inventaris.',
   children: [
     { label: 'Barang', path: ROUTES.INVENTORY.ITEMS },
     { label: 'Department', path: ROUTES.INVENTORY.DEPARTMENTS },
-    { label: 'Lokasi', path: ROUTES.INVENTORY.LOCATIONS },
-    { label: 'Arsip', path: ROUTES.INVENTORY.ARCHIVE },
   ],
 }
 

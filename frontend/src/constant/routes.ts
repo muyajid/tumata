@@ -6,6 +6,7 @@ export const ROUTES = {
   INVENTORY: {
     ITEMS: '/inventory/items',
     DEPARTMENTS: '/inventory/departments',
+    DEPARTMENT_DETAIL: '/inventory/departments/:departmentId',
     LOCATIONS: '/inventory/locations',
     ARCHIVE: '/inventory/archive',
   },
@@ -15,3 +16,7 @@ export const ROUTES = {
   MY_LOANS: '/my-loans',
   MY_DAMAGE_REPORTS: '/my-damage-reports',
 } as const
+
+export function departmentDetailPath(departmentId: string): string {
+  return `/inventory/departments/${departmentId}`
+}

@@ -31,3 +31,21 @@ export interface UpdatedUser {
   departmentId?: string | null
   updatedAt: string
 }
+
+export interface UserStatusResult {
+  isActive: boolean
+  updatedAt: string
+}
+
+export interface SkippedUser {
+  row: number
+  username: string
+  reason: string
+}
+
+export interface ImportUsersResult {
+  totalData: number
+  created: number
+  skipped: number
+  skippedUsers: SkippedUser[]
+}
