@@ -11,6 +11,7 @@ import { ForbiddenPage } from '../pages/ForbiddenPage'
 import { ArchivePage } from '../pages/inventory/ArchivePage'
 import { DepartmentDetailPage } from '../pages/inventory/DepartmentDetailPage'
 import { DepartmentsPage } from '../pages/inventory/DepartmentsPage'
+import { ItemDetailPage } from '../pages/inventory/ItemDetailPage'
 import { ItemsPage } from '../pages/inventory/ItemsPage'
 import { LocationsPage } from '../pages/inventory/LocationsPage'
 import { LoansPage } from '../pages/loans/LoansPage'
@@ -42,6 +43,10 @@ export function AppRoutes() {
             }
           >
             <Route path={ROUTES.INVENTORY.ITEMS} element={<ItemsPage />} />
+            <Route
+              path={ROUTES.INVENTORY.ITEM_DETAIL}
+              element={<ItemDetailPage />}
+            />
             <Route
               path={ROUTES.INVENTORY.DEPARTMENTS}
               element={<DepartmentsPage />}

@@ -1,8 +1,14 @@
 import type { ApiSuccessResponse, PaginatedResponse } from '../types/api'
 import type { Department } from '../types/department'
-import type { Item } from '../types/item'
+import type {
+  ImportItemsResult,
+  Item,
+  ItemDetail,
+  UpdatedItem,
+} from '../types/item'
 import type { Location } from '../types/location'
-import { apiRequest } from './api'
+import { apiDownload, apiRequest, apiUpload } from './api'
+import type { DownloadResult } from './api'
 
 export function getDepartments(): Promise<ApiSuccessResponse<Department[]>> {
   return apiRequest<ApiSuccessResponse<Department[]>>(
@@ -105,5 +111,84 @@ export function getItems({
 
   return apiRequest<PaginatedResponse<Item>>(
     `/api/inventory/item?${query.toString()}`,
+  )
+}
+
+export function getItemById(
+  itemId: string,
+): Promise<ApiSuccessResponse<ItemDetail>> {
+  return apiRequest<ApiSuccessResponse<ItemDetail>>(
+    `/api/inventory/item/${itemId}`,
+  )
+}
+
+export interface CreateItemPayload {
+  name: string
+  departmentId: string
+  locationId: string
+  procurementYear: number
+  quantity: number
+}
+
+export function createItem(
+  payload: CreateItemPayload,
+): Promise<ApiSuccessResponse<Item>> {
+  return apiRequest<ApiSuccessResponse<Item>>('/api/inventory/item', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export type UpdateItemPayload = Partial<Omit<CreateItemPayload, 'quantity'>> & {
+  description?: string
+}
+
+export function updateItem(
+  itemId: string,
+  payload: UpdateItemPayload,
+): Promise<ApiSuccessResponse<UpdatedItem>> {
+  return apiRequest<ApiSuccessResponse<UpdatedItem>>(
+    `/api/inventory/item/${itemId}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  )
+}
+
+export function importItems(
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<ApiSuccessResponse<ImportItemsResult>> {
+  const formData = new FormData()
+  formData.append('xlsx_file', file)
+
+  return apiUpload<ApiSuccessResponse<ImportItemsResult>>(
+    '/api/inventory/items/import',
+    formData,
+    { onProgress },
+  )
+}
+
+export function exportItems(
+  {
+    departmentCode,
+    locationCode,
+  }: {
+    departmentCode?: string
+    locationCode?: string
+  } = {},
+  onProgress?: (percent: number) => void,
+): Promise<DownloadResult> {
+  const query = new URLSearchParams()
+
+  if (departmentCode) query.set('departmentCode', departmentCode)
+  if (locationCode) query.set('locationCode', locationCode)
+
+  const queryString = query.toString()
+
+  return apiDownload(
+    `/api/inventory/items/export${queryString ? `?${queryString}` : ''}`,
+    { onProgress },
   )
 }

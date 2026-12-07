@@ -1,11 +1,20 @@
-import { useState } from 'react'
-import { Package } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { Download, Eye, Package, Plus, Upload } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Alert } from '../../components/common/Alert'
 import { Badge } from '../../components/common/Badge'
 import { Button } from '../../components/common/Button'
 import { Pagination } from '../../components/common/Pagination'
+import { Toast } from '../../components/common/Toast'
+import type { ToastVariant } from '../../components/common/Toast'
+import { ROLES } from '../../constant/role'
+import { itemDetailPath } from '../../constant/routes'
+import { useAuth } from '../../hooks/useAuth'
 import { useItems } from '../../hooks/useItems'
-import type { Item } from '../../types/item'
+import type { ImportItemsResult, Item } from '../../types/item'
+import { CreateItemDialog } from './CreateItemDialog'
+import { ExportItemsDialog } from './ExportItemsDialog'
+import { ImportItemsDialog } from './ImportItemsDialog'
 
 const PAGE_LIMIT = 10
 
@@ -61,16 +70,48 @@ function ItemMobileCard({ item }: { item: Item }) {
           <dd className="font-medium text-gray-900">{item.procurementYear}</dd>
         </div>
       </dl>
+      <Link
+        to={itemDetailPath(item.id)}
+        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none sm:min-h-9"
+      >
+        <Eye className="h-4 w-4" aria-hidden="true" />
+        Lihat
+      </Link>
     </li>
   )
 }
 
 export function ItemsPage() {
+  const { user } = useAuth()
+  const isSuperAdmin = user?.role === ROLES.SUPER_ADMIN
   const [page, setPage] = useState(1)
+  const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [isImportOpen, setIsImportOpen] = useState(false)
+  const [isExportOpen, setIsExportOpen] = useState(false)
+  const [toast, setToast] = useState<{
+    message: string
+    variant: ToastVariant
+  } | null>(null)
   const { items, pagination, isLoading, error, refetch } = useItems(
     page,
     PAGE_LIMIT,
   )
+
+  const closeToast = useCallback(() => setToast(null), [])
+
+  function handleCreated(message: string): void {
+    setIsCreateOpen(false)
+    setToast({ message, variant: 'success' })
+    refetch()
+  }
+
+  function handleImported(result: ImportItemsResult): void {
+    setToast({
+      message: `Import selesai: ${result.created} barang ditambahkan, ${result.skipped} dilewati.`,
+      variant: 'success',
+    })
+    refetch()
+  }
 
   const startItem = pagination
     ? (pagination.page - 1) * pagination.limit + 1
@@ -81,11 +122,37 @@ export function ItemsPage() {
 
   return (
     <div className="space-y-3">
-      <header>
-        <h1 className="text-lg font-semibold text-gray-900">Barang</h1>
-        <p className="text-sm text-gray-500">
-          Data barang inventaris beserta department dan lokasinya.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1 className="text-lg font-semibold text-gray-900">Barang</h1>
+          <p className="text-sm text-gray-500">
+            Data barang inventaris beserta department dan lokasinya.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            onClick={() => setIsExportOpen(true)}
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Export
+          </Button>
+          {isSuperAdmin ? (
+            <>
+              <Button
+                variant="secondary"
+                onClick={() => setIsImportOpen(true)}
+              >
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                Import
+              </Button>
+              <Button onClick={() => setIsCreateOpen(true)}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Tambah barang
+              </Button>
+            </>
+          ) : null}
+        </div>
       </header>
 
       <section className="rounded-xl border border-gray-200 bg-white">
@@ -124,13 +191,16 @@ export function ItemsPage() {
                     <th scope="col" className="px-3 py-2">
                       Unit
                     </th>
+                    <th scope="col" className="px-3 py-2 text-right">
+                      Aksi
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {isLoading ? (
                     Array.from({ length: 5 }).map((_, rowIndex) => (
                       <tr key={rowIndex}>
-                        {Array.from({ length: 5 }).map((__, cellIndex) => (
+                        {Array.from({ length: 6 }).map((__, cellIndex) => (
                           <td key={cellIndex} className="px-3 py-2">
                             <div className="h-4 w-full max-w-32 animate-pulse rounded bg-gray-100" />
                           </td>
@@ -139,7 +209,7 @@ export function ItemsPage() {
                     ))
                   ) : items.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-3 py-6">
+                      <td colSpan={6} className="px-3 py-6">
                         <div className="flex flex-col items-center gap-1 text-center">
                           <Package
                             className="h-5 w-5 text-gray-400"
@@ -176,6 +246,15 @@ export function ItemsPage() {
                           <Badge variant="blue">
                             {item.quantity ?? 0}
                           </Badge>
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <Link
+                            to={itemDetailPath(item.id)}
+                            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none sm:min-h-9"
+                          >
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                            Lihat
+                          </Link>
                         </td>
                       </tr>
                     ))
@@ -236,6 +315,32 @@ export function ItemsPage() {
           </div>
         ) : null}
       </section>
+
+      <CreateItemDialog
+        open={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onCreated={handleCreated}
+      />
+
+      <ImportItemsDialog
+        open={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        onImported={handleImported}
+      />
+
+      <ExportItemsDialog
+        open={isExportOpen}
+        onClose={() => setIsExportOpen(false)}
+        onExported={(message) =>
+          setToast({ message, variant: 'success' })
+        }
+      />
+
+      <Toast
+        message={toast?.message ?? null}
+        variant={toast?.variant}
+        onClose={closeToast}
+      />
     </div>
   )
 }
