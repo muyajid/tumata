@@ -64,18 +64,29 @@ const createLoanCode = async (tx: any): Promise<string> => {
   return `PJM.${year}.${number}`;
 };
 
-const assertUnitUsable = async (tx: any, id: string) => {
+const assertUnitUsable = async (tx: any, id: string, departmentId?: string) => {
   const [unit] = await tx
-    .select()
+    .select({
+      id: units.id,
+      isArchived: units.isArchived,
+      status: units.status,
+      departmentId: items.departmentId,
+    })
     .from(units)
+    .innerJoin(items, eq(units.itemId, items.id))
     .where(eq(units.id, id))
     .for("update");
 
-  if (!unit) throw createError(404, "Unit tidak ditemukan");
+  if (!unit || (departmentId && unit.departmentId !== departmentId)) {
+    throw createError(404, "Unit tidak ditemukan");
+  }
+
   if (unit.isArchived) throw createError(400, "Unit sudah diarsipkan");
+
   if (unit.status !== "Tersedia") {
     throw createError(400, "Unit sedang tidak tersedia");
   }
+
   return unit;
 };
 
@@ -102,22 +113,31 @@ const assertUnitNotBorrowed = async (tx: any, unitId: string) => {
 
 export const createLoan = async (
   py: CreateLoanReq,
-  isAdmin: boolean,
-  adminId?: string,
+  auth: AuthUser,
 ): Promise<CreateLoanRes> => {
   try {
+    const isAdmin = auth.role === "Admin";
+
+    if (isAdmin && !auth.department?.id) {
+      throw createError(403, "Admin tidak memiliki department");
+    }
+
     const dateBorrowed = new Date(py.borrowedDate);
     const dateReturned = new Date(py.returnDate);
 
     if (dateBorrowed.setSeconds(0, 0) < new Date().setSeconds(0, 0)) {
       throw createError(
         400,
-        "Waktu mulai pinjam haru hari ini atau setelahnya",
+        "Waktu mulai pinjam harus hari ini atau setelahnya",
       );
     }
 
     const loan = await db.transaction(async (tx) => {
-      await assertUnitUsable(tx, py.unitId);
+      await assertUnitUsable(
+        tx,
+        py.unitId,
+        isAdmin ? auth.department!.id : undefined,
+      );
 
       const conflict = await tx.query.loans.findFirst({
         where: and(
@@ -128,11 +148,14 @@ export const createLoan = async (
         ),
       });
 
-      if (conflict)
+      if (conflict) {
         throw createError(400, "Unit tidak tersedia pada waktu tersebut");
+      }
       if (isAdmin) await assertUnitNotBorrowed(tx, py.unitId);
 
       const code = await createLoanCode(tx);
+      const now = new Date();
+
       const [created] = await tx
         .insert(loans)
         .values({
@@ -143,15 +166,13 @@ export const createLoan = async (
           borrowedDate: dateBorrowed,
           returnDate: dateReturned,
           status: isAdmin ? "Dipinjam" : "Menunggu",
-          handedOverBy: isAdmin ? adminId : undefined,
-          handedOverAt: isAdmin ? new Date() : undefined,
-          reviewedBy: isAdmin ? adminId : undefined,
-          reviewedAt: isAdmin ? new Date() : undefined,
+          handedOverBy: isAdmin ? auth.id : undefined,
+          handedOverAt: isAdmin ? now : undefined,
+          reviewedBy: isAdmin ? auth.id : undefined,
+          reviewedAt: isAdmin ? now : undefined,
         })
-        .returning({
-          code: loans.code,
-          status: loans.status,
-        });
+        .returning({ code: loans.code, status: loans.status });
+
       return created;
     });
 
@@ -161,6 +182,20 @@ export const createLoan = async (
   } catch (err) {
     logger.error(err, "Create loan error");
     throw err;
+  }
+};
+
+const loanAccessCondition = (auth: AuthUser) => {
+  switch (auth.role) {
+    case "Super Admin":
+      return undefined;
+    case "Admin":
+      if (!auth.department?.id) {
+        throw createError(403, "Admin tidak memiliki department");
+      }
+      return eq(items.departmentId, auth.department.id);
+    default:
+      return eq(loans.userId, auth.id);
   }
 };
 
@@ -182,17 +217,6 @@ export const getLoans = async (
         : undefined,
     );
 
-    if (auth.role == "Admin" && !auth.department?.id) {
-      throw createError(403, "Admin tidak memiliki department");
-    }
-
-    const accessCondition =
-      auth.role === "Super Admin"
-        ? undefined
-        : auth.role === "Admin"
-          ? eq(items.departmentId, auth.department!.id)
-          : eq(loans.userId, auth.id);
-
     const whereCondition = and(
       search
         ? or(
@@ -201,7 +225,7 @@ export const getLoans = async (
             ilike(items.name, `%${search}%`),
           )
         : undefined,
-      accessCondition,
+      loanAccessCondition(auth),
       dateCondition,
     );
 
@@ -282,7 +306,7 @@ export const getLoans = async (
 
 export const getLoanById = async (
   id: string,
-  userId?: string,
+  auth: AuthUser,
 ): Promise<LoanRes> => {
   try {
     const reviewedByUser = alias(users, "reviewedByUser");
@@ -340,9 +364,7 @@ export const getLoanById = async (
           returnCheckedByUser,
           eq(loans.returnCheckedBy, returnCheckedByUser.id),
         )
-        .where(
-          and(userId ? eq(loans.userId, userId) : undefined, eq(loans.id, id)),
-        )
+        .where(and(eq(loans.id, id), loanAccessCondition(auth)))
         .limit(1),
       db
         .select({ imgUrl: returnImages.imgUrl })
@@ -391,9 +413,10 @@ const getLoanForUpdate = async (tx: any, id: string, auth: AuthUser) => {
     .where(eq(loans.id, id))
     .for("update");
 
-  if (!loan) throw createError(404, "Peminjaman tidak ditemukan");
-
-  if (auth.role === "Admin" && loan.departmentId !== auth.department?.id) {
+  if (
+    !loan ||
+    (auth.role === "Admin" && loan.departmentId !== auth.department?.id)
+  ) {
     throw createError(404, "Peminjaman tidak ditemukan");
   }
 
@@ -489,10 +512,10 @@ export const handOverLoanById = async (
           "Hanya peminjaman berstatus Disetujui yang dapat diserahkan",
         );
       }
-      
+
       await assertUnitUsable(tx, loan.unitId);
       await assertUnitNotBorrowed(tx, loan.unitId);
-      
+
       const [updated] = await tx
         .update(loans)
         .set({

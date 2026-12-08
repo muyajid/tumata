@@ -14,23 +14,16 @@ import {
 } from "./loan.service";
 
 export const loanCreate = asyncHandler(async (req: Request, res: Response) => {
-  const user = getUserPayload(req);
+  const auth = getUserPayload(req);
 
-  const isAdmin = user.role === "Super Admin" || user.role === "Admin";
-  if (isAdmin && !req.body.userId) {
+  const isUser = auth.role === "User";
+  if (!isUser && !req.body.userId) {
     throw createError(400, "Id pengguna yang ingin meminjam dibutuhkan");
   }
 
-  const userId = isAdmin ? req.body.userId : user.id;
+  const userId = isUser ? auth.id : req.body.userId;
 
-  const result = await createLoan(
-    {
-      ...req.body,
-      userId,
-    },
-    isAdmin,
-    user.id,
-  );
+  const result = await createLoan({ ...req.body, userId }, auth);
   return res.status(201).json({
     success: true,
     message: "Loan created successfully",
@@ -65,11 +58,9 @@ export const loanGet = asyncHandler(async (req: Request, res: Response) => {
 
 export const loanGetById = asyncHandler(async (req: Request, res: Response) => {
   const id = String(req.params.id);
-
   const user = getUserPayload(req);
-  const userId = user.role == "User" ? user.id : undefined;
 
-  const result = await getLoanById(id, userId);
+  const result = await getLoanById(id, user);
   return res.status(200).json({
     success: true,
     message: "Loan retrivied successfully",
