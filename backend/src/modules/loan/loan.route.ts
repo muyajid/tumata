@@ -21,18 +21,18 @@ route.use(authenticate);
 route.post("/", validate(postLoanSchema), loanCreate);
 route.get("/", loanGet);
 route.get("/:id", loanGetById);
-route.patch("/approve/:id", authorize("Super Admin", "Admin"), loanApprove);
+route.patch("/approve/:id", authorize("Admin"), loanApprove);
 route.patch(
   "/reject/:id",
-  authorize("Super Admin", "Admin"),
+  authorize("Admin"),
   validate(rejectLoanSchema),
   loanReject,
 );
-route.patch("/handover/:id", authorize("Super Admin", "Admin"), loanHandOver);
+route.patch("/handover/:id", authorize("Admin"), loanHandOver);
 route.patch("/cancel/:id", authorize("User"), loanCancel);
 route.patch(
   "/return/:id",
-  authorize("Admin", "Super Admin"),
+  authorize("Admin",),
   importImage.array("images"),
   loanReturn,
 );

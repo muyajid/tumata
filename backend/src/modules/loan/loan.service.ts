@@ -41,6 +41,7 @@ import {
   createImage,
   deleteImage,
 } from "../image/image.service";
+import { AuthUser } from "../../utils/auth.util";
 
 const createLoanCode = async (tx: any): Promise<string> => {
   const year = new Date().getFullYear();
@@ -165,10 +166,11 @@ export const createLoan = async (
 
 export const getLoans = async (
   py: GetLoanReq,
-  userId?: string,
+  auth: AuthUser,
 ): Promise<GetLoanRes> => {
   try {
     const { limit, page, search, dateType, dateFrom, dateTo } = py;
+    const skip = (page - 1) * limit;
 
     const dateColom =
       dateType == "return" ? loans.returnDate : loans.borrowedDate;
@@ -179,7 +181,18 @@ export const getLoans = async (
         ? lt(dateColom, new Date(new Date(dateTo).getTime() + 86400000))
         : undefined,
     );
-    const skip = (page - 1) * limit;
+
+    if (auth.role == "Admin" && !auth.department?.id) {
+      throw createError(403, "Admin tidak memiliki department");
+    }
+
+    const accessCondition =
+      auth.role === "Super Admin"
+        ? undefined
+        : auth.role === "Admin"
+          ? eq(items.departmentId, auth.department!.id)
+          : eq(loans.userId, auth.id);
+
     const whereCondition = and(
       search
         ? or(
@@ -188,7 +201,7 @@ export const getLoans = async (
             ilike(items.name, `%${search}%`),
           )
         : undefined,
-      userId ? eq(loans.userId, userId) : undefined,
+      accessCondition,
       dateCondition,
     );
 
@@ -364,14 +377,26 @@ export const getLoanById = async (
   }
 };
 
-const getLoanForUpdate = async (tx: any, id: string) => {
+const getLoanForUpdate = async (tx: any, id: string, auth: AuthUser) => {
   const [loan] = await tx
-    .select()
+    .select({
+      status: loans.status,
+      unitId: loans.unitId,
+      userId: loans.userId,
+      departmentId: items.departmentId,
+    })
     .from(loans)
+    .innerJoin(units, eq(loans.unitId, units.id))
+    .innerJoin(items, eq(units.itemId, items.id))
     .where(eq(loans.id, id))
     .for("update");
 
   if (!loan) throw createError(404, "Peminjaman tidak ditemukan");
+
+  if (auth.role === "Admin" && loan.departmentId !== auth.department?.id) {
+    throw createError(404, "Peminjaman tidak ditemukan");
+  }
+
   return loan;
 };
 
@@ -380,7 +405,7 @@ export const approveLoanById = async (
 ): Promise<LoanActionRes> => {
   try {
     const result = await db.transaction(async (tx) => {
-      const loan = await getLoanForUpdate(tx, py.id);
+      const loan = await getLoanForUpdate(tx, py.id, py.auth);
 
       if (loan.status !== "Menunggu") {
         throw createError(
@@ -394,7 +419,7 @@ export const approveLoanById = async (
         .update(loans)
         .set({
           status: "Disetujui",
-          reviewedBy: py.adminId,
+          reviewedBy: py.auth.id,
           reviewedAt: new Date(),
         })
         .where(eq(loans.id, py.id))
@@ -419,7 +444,7 @@ export const rejectLoanById = async (
 ): Promise<LoanActionRes> => {
   try {
     const result = await db.transaction(async (tx) => {
-      const loan = await getLoanForUpdate(tx, py.id);
+      const loan = await getLoanForUpdate(tx, py.id, py.auth);
 
       if (loan.status !== "Menunggu") {
         throw createError(
@@ -431,7 +456,7 @@ export const rejectLoanById = async (
         .update(loans)
         .set({
           status: "Ditolak",
-          reviewedBy: py.adminId,
+          reviewedBy: py.auth.id,
           reviewedAt: new Date(),
           rejectedReason: reason,
         })
@@ -456,7 +481,7 @@ export const handOverLoanById = async (
 ): Promise<LoanActionRes> => {
   try {
     const result = await db.transaction(async (tx) => {
-      const loan = await getLoanForUpdate(tx, py.id);
+      const loan = await getLoanForUpdate(tx, py.id, py.auth);
 
       if (loan.status !== "Disetujui") {
         throw createError(
@@ -464,33 +489,15 @@ export const handOverLoanById = async (
           "Hanya peminjaman berstatus Disetujui yang dapat diserahkan",
         );
       }
-
+      
       await assertUnitUsable(tx, loan.unitId);
-      const [stillBorrowed] = await tx
-        .select({
-          code: loans.code,
-          username: users.username,
-          returnDate: loans.returnDate,
-          status: loans.status,
-        })
-        .from(loans)
-        .innerJoin(users, eq(loans.userId, users.id))
-        .where(and(eq(loans.unitId, loan.unitId), eq(loans.status, "Dipinjam")))
-        .limit(1);
-
-      if (stillBorrowed) {
-        throw createError(409, "Unit masih dipinjam dan belum dikembalikan", {
-          code: stillBorrowed.code,
-          username: stillBorrowed.username,
-          returnDate: stillBorrowed.returnDate.toISOString(),
-        });
-      }
-
+      await assertUnitNotBorrowed(tx, loan.unitId);
+      
       const [updated] = await tx
         .update(loans)
         .set({
           status: "Dipinjam",
-          handedOverBy: py.adminId,
+          handedOverBy: py.auth.id,
           handedOverAt: new Date(),
         })
         .where(eq(loans.id, py.id))
@@ -517,8 +524,16 @@ export const cancelLoanById = async (
 ): Promise<LoanActionRes> => {
   try {
     return await db.transaction(async (tx) => {
-      const loan = await getLoanForUpdate(tx, loanId);
+      const [loan] = await tx
+        .select({
+          status: loans.status,
+          userId: loans.userId,
+        })
+        .from(loans)
+        .where(eq(loans.id, loanId))
+        .for("update");
 
+      if (!loan) throw createError(404, "Peminjaman tidak ditemukan");
       if (loan.userId !== userId) {
         throw createError(404, "Peminjaman tidak ditemukan");
       }
@@ -549,12 +564,12 @@ export const cancelLoanById = async (
 
 export const returnLoanById = async (
   id: string,
-  adminId: string,
+  auth: AuthUser,
   images: Buffer[],
 ): Promise<ReturnLoanRes> => {
   try {
     const result = await db.transaction(async (tx) => {
-      const loan = await getLoanForUpdate(tx, id);
+      const loan = await getLoanForUpdate(tx, id, auth);
 
       if (loan.status !== "Dipinjam") {
         throw createError(
@@ -573,7 +588,7 @@ export const returnLoanById = async (
           .set({
             status: "Dikembalikan",
             actualReturnDate: new Date(),
-            returnCheckedBy: adminId,
+            returnCheckedBy: auth.id,
             returnCheckedAt: new Date(),
           })
           .where(eq(loans.id, id))
@@ -589,7 +604,7 @@ export const returnLoanById = async (
           })),
         );
 
-        return { ...updated, imageUrls };;
+        return { ...updated, imageUrls };
       } catch (err) {
         await Promise.all(
           imageUrls.map((url) =>

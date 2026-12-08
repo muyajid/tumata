@@ -1,4 +1,5 @@
 import Joi from "joi";
+import { AuthUser } from "../../utils/auth.util";
 
 export interface CreateLoanReq {
   userId: string;
@@ -80,7 +81,7 @@ export interface GetLoanRes {
 
 export interface LoanActionReq {
   id: string;
-  adminId: string;
+  auth: AuthUser;
 }
 
 export interface LoanActionRes {

@@ -42,10 +42,7 @@ export const loanGet = asyncHandler(async (req: Request, res: Response) => {
   const limit = Number(req.query.limit) || 10;
   const page = Number(req.query.page) || 1;
   const { search, dateType, dateFrom, dateTo } = req.query;
-
   const user = getUserPayload(req);
-  const userId =
-    user.role == "Admin" || user.role == "Super Admin" ? undefined : user.id;
 
   const result = await getLoans(
     {
@@ -56,7 +53,7 @@ export const loanGet = asyncHandler(async (req: Request, res: Response) => {
       dateFrom: dateFrom as string,
       dateTo: dateTo as string,
     },
-    userId,
+    user,
   );
   return res.status(200).json({
     success: true,
@@ -82,9 +79,9 @@ export const loanGetById = asyncHandler(async (req: Request, res: Response) => {
 
 export const loanApprove = asyncHandler(async (req: Request, res: Response) => {
   const id = String(req.params.id);
-  const admin = getUserPayload(req);
+  const auth = getUserPayload(req);
 
-  const result = await approveLoanById({ id, adminId: admin.id });
+  const result = await approveLoanById({ id, auth });
   return res.status(200).json({
     success: true,
     message: "Loan approved successfully",
@@ -94,12 +91,9 @@ export const loanApprove = asyncHandler(async (req: Request, res: Response) => {
 
 export const loanReject = asyncHandler(async (req: Request, res: Response) => {
   const id = String(req.params.id);
-  const admin = getUserPayload(req);
+  const auth = getUserPayload(req);
 
-  const result = await rejectLoanById(
-    { id, adminId: admin.id },
-    req.body.reason,
-  );
+  const result = await rejectLoanById({ id, auth }, req.body.reason);
   return res.status(200).json({
     success: true,
     message: "Loan rejected successfully",
@@ -110,9 +104,9 @@ export const loanReject = asyncHandler(async (req: Request, res: Response) => {
 export const loanHandOver = asyncHandler(
   async (req: Request, res: Response) => {
     const id = String(req.params.id);
-    const admin = getUserPayload(req);
+    const auth = getUserPayload(req);
 
-    const result = await handOverLoanById({ id, adminId: admin.id });
+    const result = await handOverLoanById({ id, auth });
     return res.status(200).json({
       success: true,
       message: "Unit has been handed ove",
@@ -135,7 +129,7 @@ export const loanCancel = asyncHandler(async (req: Request, res: Response) => {
 
 export const loanReturn = asyncHandler(async (req: Request, res: Response) => {
   const id = String(req.params.id);
-  const admin = getUserPayload(req);
+  const auth = getUserPayload(req);
 
   const files = req.files as Express.Multer.File[] | undefined;
 
@@ -148,7 +142,7 @@ export const loanReturn = asyncHandler(async (req: Request, res: Response) => {
 
   const images = files.map((f) => f.buffer);
 
-  const result = await returnLoanById(id, admin.id, images);
+  const result = await returnLoanById(id, auth, images);
 
   return res.status(200).json({
     success: true,
