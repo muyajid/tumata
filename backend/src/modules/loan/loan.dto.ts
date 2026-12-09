@@ -36,6 +36,7 @@ export interface LoanRes {
     username: string;
     phone: string;
     email: string;
+    departmentName?: string | null
   };
 
   unitCode: string;

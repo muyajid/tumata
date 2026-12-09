@@ -79,7 +79,7 @@ router.get("/item", itemGet);
 router.get("/item/:id", itemByIdGet);
 router.patch(
   "/unit/:id",
-  authorize("Super Admin"),
+  authorize("Super Admin", "Admin"),
   importImage.single("img"),
   unitImgPatch,
 );

@@ -79,6 +79,7 @@ export async function apiRequest<T>(
 }
 
 interface ApiUploadOptions {
+  method?: 'POST' | 'PATCH' | 'PUT'
   onProgress?: (percent: number) => void
 }
 
@@ -90,7 +91,7 @@ export function apiUpload<T>(
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const request = new XMLHttpRequest()
-    request.open('POST', path)
+    request.open(options.method ?? 'POST', path)
     request.withCredentials = true
 
     if (options.onProgress) {

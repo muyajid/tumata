@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react'
-import { ArrowLeft, Package, PackageX, Pencil } from 'lucide-react'
+import { ArrowLeft, Camera, Package, PackageX, Pencil } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { Alert } from '../../components/common/Alert'
 import { Badge } from '../../components/common/Badge'
 import type { BadgeVariant } from '../../components/common/Badge'
 import { Button } from '../../components/common/Button'
+import { ImagePreviewModal } from '../../components/common/ImagePreviewModal'
 import { Toast } from '../../components/common/Toast'
 import type { ToastVariant } from '../../components/common/Toast'
 import { ROLES } from '../../constant/role'
@@ -13,7 +14,9 @@ import type { UnitStatus } from '../../constant/unit-status'
 import { ROUTES } from '../../constant/routes'
 import { useAuth } from '../../hooks/useAuth'
 import { useItem } from '../../hooks/useItem'
+import type { ItemUnit } from '../../types/item'
 import { EditItemDialog } from './EditItemDialog'
+import { UpdateUnitPhotoDialog } from './UpdateUnitPhotoDialog'
 
 const unitStatusVariant: Record<UnitStatus, BadgeVariant> = {
   [UNIT_STATUSES.AVAILABLE]: 'green',
@@ -42,7 +45,11 @@ export function ItemDetailPage() {
   const { item, isLoading, error, refetch } = useItem(itemId)
   const { user } = useAuth()
   const isSuperAdmin = user?.role === ROLES.SUPER_ADMIN
+  const canUpdateUnitPhoto =
+    user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN
   const [isEditOpen, setIsEditOpen] = useState(false)
+  const [photoUnit, setPhotoUnit] = useState<ItemUnit | null>(null)
+  const [previewUnit, setPreviewUnit] = useState<ItemUnit | null>(null)
   const [toast, setToast] = useState<{
     message: string
     variant: ToastVariant
@@ -52,6 +59,12 @@ export function ItemDetailPage() {
 
   function handleUpdated(message: string): void {
     setIsEditOpen(false)
+    setToast({ message, variant: 'success' })
+    refetch()
+  }
+
+  function handleUnitPhotoUpdated(message: string): void {
+    setPhotoUnit(null)
     setToast({ message, variant: 'success' })
     refetch()
   }
@@ -189,13 +202,20 @@ export function ItemDetailPage() {
                     <th scope="col" className="px-3 py-2">
                       Foto
                     </th>
+                    {canUpdateUnitPhoto ? (
+                      <th scope="col" className="px-3 py-2 text-right">
+                        Aksi
+                      </th>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {isLoading ? (
                     Array.from({ length: 3 }).map((_, rowIndex) => (
                       <tr key={rowIndex}>
-                        {Array.from({ length: 3 }).map((__, cellIndex) => (
+                        {Array.from({
+                          length: canUpdateUnitPhoto ? 4 : 3,
+                        }).map((__, cellIndex) => (
                           <td key={cellIndex} className="px-3 py-2">
                             <div className="h-4 w-full max-w-32 animate-pulse rounded bg-gray-100" />
                           </td>
@@ -204,7 +224,10 @@ export function ItemDetailPage() {
                     ))
                   ) : units.length === 0 ? (
                     <tr>
-                      <td colSpan={3} className="px-3 py-6">
+                      <td
+                        colSpan={canUpdateUnitPhoto ? 4 : 3}
+                        className="px-3 py-6"
+                      >
                         <div className="flex flex-col items-center gap-1 text-center">
                           <Package
                             className="h-5 w-5 text-gray-400"
@@ -240,15 +263,39 @@ export function ItemDetailPage() {
                         </td>
                         <td className="px-3 py-2">
                           {unit.imgUrl ? (
-                            <img
-                              src={unit.imgUrl}
-                              alt={`Foto unit ${unit.code}`}
-                              className="h-10 w-10 rounded-lg border border-gray-200 object-cover"
-                            />
+                            <button
+                              type="button"
+                              onClick={() => setPreviewUnit(unit)}
+                              aria-label={`Lihat foto unit ${unit.code}`}
+                              title="Lihat foto"
+                              className="rounded-lg transition-transform duration-150 hover:scale-105 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:scale-100"
+                            >
+                              <img
+                                src={unit.imgUrl}
+                                alt={`Foto unit ${unit.code}`}
+                                className="h-10 w-10 rounded-lg border border-gray-200 object-cover"
+                              />
+                            </button>
                           ) : (
                             <span className="text-xs text-gray-400">-</span>
                           )}
                         </td>
+                        {canUpdateUnitPhoto ? (
+                          <td className="px-3 py-2 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setPhotoUnit(unit)}
+                              aria-label={`Update foto unit ${unit.code}`}
+                              title="Update foto unit"
+                              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none sm:h-9 sm:w-9"
+                            >
+                              <Camera
+                                className="h-4 w-4"
+                                aria-hidden="true"
+                              />
+                            </button>
+                          </td>
+                        ) : null}
                       </tr>
                     ))
                   )}
@@ -267,6 +314,22 @@ export function ItemDetailPage() {
           onUpdated={handleUpdated}
         />
       ) : null}
+
+      {photoUnit ? (
+        <UpdateUnitPhotoDialog
+          key={photoUnit.id}
+          unit={photoUnit}
+          onClose={() => setPhotoUnit(null)}
+          onUpdated={handleUnitPhotoUpdated}
+        />
+      ) : null}
+
+      <ImagePreviewModal
+        src={previewUnit?.imgUrl ?? null}
+        alt={previewUnit ? `Foto unit ${previewUnit.code}` : ''}
+        title={previewUnit ? `Foto unit ${previewUnit.code}` : undefined}
+        onClose={() => setPreviewUnit(null)}
+      />
 
       <Toast
         message={toast?.message ?? null}

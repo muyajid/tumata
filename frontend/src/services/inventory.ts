@@ -4,6 +4,7 @@ import type {
   ImportItemsResult,
   Item,
   ItemDetail,
+  UnitImageResult,
   UpdatedItem,
 } from '../types/item'
 import type { Location } from '../types/location'
@@ -190,5 +191,20 @@ export function exportItems(
   return apiDownload(
     `/api/inventory/items/export${queryString ? `?${queryString}` : ''}`,
     { onProgress },
+  )
+}
+
+export function updateUnitImage(
+  unitId: string,
+  image: File,
+  onProgress?: (percent: number) => void,
+): Promise<ApiSuccessResponse<UnitImageResult>> {
+  const formData = new FormData()
+  formData.append('img', image)
+
+  return apiUpload<ApiSuccessResponse<UnitImageResult>>(
+    `/api/inventory/unit/${unitId}`,
+    formData,
+    { method: 'PATCH', onProgress },
   )
 }

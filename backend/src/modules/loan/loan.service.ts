@@ -77,8 +77,10 @@ const assertUnitUsable = async (tx: any, id: string, departmentId?: string) => {
     .where(eq(units.id, id))
     .for("update");
 
-  if (!unit || (departmentId && unit.departmentId !== departmentId)) {
-    throw createError(404, "Unit tidak ditemukan");
+  if (!unit) throw createError(404, "Unit tidak ditemukan");
+
+  if (departmentId && unit.departmentId !== departmentId) {
+    throw createError(404, "Unit tidak tersedia di department mu");
   }
 
   if (unit.isArchived) throw createError(400, "Unit sudah diarsipkan");
@@ -116,12 +118,6 @@ export const createLoan = async (
   auth: AuthUser,
 ): Promise<CreateLoanRes> => {
   try {
-    const isAdmin = auth.role === "Admin";
-
-    if (isAdmin && !auth.department?.id) {
-      throw createError(403, "Admin tidak memiliki department");
-    }
-
     const dateBorrowed = new Date(py.borrowedDate);
     const dateReturned = new Date(py.returnDate);
 
@@ -130,6 +126,12 @@ export const createLoan = async (
         400,
         "Waktu mulai pinjam harus hari ini atau setelahnya",
       );
+    }
+
+    const isAdmin = auth.role === "Admin";
+
+    if (isAdmin && !auth.department?.id) {
+      throw createError(403, "Admin tidak memiliki department");
     }
 
     const loan = await db.transaction(async (tx) => {
@@ -312,6 +314,7 @@ export const getLoanById = async (
     const reviewedByUser = alias(users, "reviewedByUser");
     const handedOverByUser = alias(users, "handedOverByUser");
     const returnCheckedByUser = alias(users, "returnCheckedByUser");
+    const userDepartment = alias(departments, "userDepartment");
 
     const [loanRow, images] = await Promise.all([
       db
@@ -323,6 +326,7 @@ export const getLoanById = async (
             username: users.username,
             phone: users.phone,
             email: users.email,
+            departmentName: userDepartment.name,
           },
 
           unitCode: units.code,
@@ -354,6 +358,7 @@ export const getLoanById = async (
         })
         .from(loans)
         .innerJoin(users, eq(loans.userId, users.id))
+        .leftJoin(userDepartment, eq(users.departmentId, userDepartment.id))
         .innerJoin(units, eq(loans.unitId, units.id))
         .innerJoin(items, eq(units.itemId, items.id))
         .innerJoin(locations, eq(items.locationId, locations.id))

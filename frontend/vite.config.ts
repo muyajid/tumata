@@ -13,6 +13,10 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_API_TARGET,
           changeOrigin: true,
         },
+        '/images': {
+          target: env.VITE_API_TARGET,
+          changeOrigin: true,
+        },
       },
     },
   }

@@ -50,3 +50,8 @@ export interface ImportItemsResult {
   skipped: number
   skippedItem: SkippedItem[]
 }
+
+export interface UnitImageResult {
+  imgUrl: string
+  updatedAt: string
+}
