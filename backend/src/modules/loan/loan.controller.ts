@@ -8,6 +8,7 @@ import {
   createLoan,
   getLoanById,
   getLoans,
+  getUnitAvailable,
   handOverLoanById,
   rejectLoanById,
   returnLoanById,
@@ -141,3 +142,21 @@ export const loanReturn = asyncHandler(async (req: Request, res: Response) => {
     data: result,
   });
 });
+
+export const loanGetUnitAvailable = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { itemId, borrowedDate, returnDate } = req.query;
+
+    const result = await getUnitAvailable({
+      itemId: itemId as string,
+      borrowedDate: borrowedDate as string,
+      returnDate: returnDate as string,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Unit available retrivied succesfully",
+      data: result,
+    });
+  },
+);

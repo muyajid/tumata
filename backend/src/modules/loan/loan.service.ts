@@ -10,6 +10,7 @@ import {
   or,
   ilike,
   lt,
+  notExists,
 } from "drizzle-orm";
 import { db } from "../../configs/db.config";
 import logger from "../../configs/logger";
@@ -29,13 +30,14 @@ import {
   CreateLoanRes,
   GetLoanReq,
   GetLoanRes,
+  GetUnitAvailableReq,
   LoanActionReq,
   LoanActionRes,
   LoanRes,
   ReturnLoanRes,
 } from "./loan.dto";
 import { alias } from "drizzle-orm/pg-core";
-import { resolveLoanStatus } from "../../utils/loan.util";
+import { resolveLoanStatus, validateLoanDate } from "../../utils/loan.util";
 import {
   buildImageURL,
   createImage,
@@ -118,15 +120,10 @@ export const createLoan = async (
   auth: AuthUser,
 ): Promise<CreateLoanRes> => {
   try {
-    const dateBorrowed = new Date(py.borrowedDate);
-    const dateReturned = new Date(py.returnDate);
-
-    if (dateBorrowed.setSeconds(0, 0) < new Date().setSeconds(0, 0)) {
-      throw createError(
-        400,
-        "Waktu mulai pinjam harus hari ini atau setelahnya",
-      );
-    }
+    const { dateBorrowed, dateReturned } = validateLoanDate(
+      py.borrowedDate,
+      py.returnDate,
+    );
 
     const isAdmin = auth.role === "Admin";
 
@@ -655,6 +652,51 @@ export const returnLoanById = async (
     };
   } catch (err) {
     logger.error(err, "Confirm return by id error");
+    throw err;
+  }
+};
+
+export const getUnitAvailable = async (py: GetUnitAvailableReq) => {
+  try {
+    const { dateBorrowed, dateReturned } = validateLoanDate(
+      py.borrowedDate,
+      py.returnDate,
+    );
+
+    const conflict = db
+      .select({ id: loans.id })
+      .from(loans)
+      .where(
+        and(
+          eq(loans.unitId, units.id),
+          inArray(loans.status, ["Menunggu", "Disetujui", "Dipinjam"]),
+          lte(loans.borrowedDate, dateReturned),
+          gte(loans.returnDate, dateBorrowed),
+        ),
+      );
+    const rows = await db
+      .select({
+        id: units.id,
+        code: units.code,
+        imgUrl: units.imgUrl,
+        status: units.status,
+      })
+      .from(units)
+      .where(
+        and(
+          eq(units.itemId, py.itemId),
+          eq(units.status, "Tersedia"),
+          eq(units.isArchived, false),
+          notExists(conflict),
+        ),
+      );
+
+    return rows.map((i) => ({
+      ...i,
+      imgUrl: buildImageURL(i.imgUrl),
+    }));
+  } catch (err) {
+    logger.error(err, "Get unit available error");
     throw err;
   }
 };

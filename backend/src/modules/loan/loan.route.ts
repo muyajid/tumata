@@ -7,6 +7,7 @@ import {
   loanCreate,
   loanGet,
   loanGetById,
+  loanGetUnitAvailable,
   loanHandOver,
   loanReject,
   loanReturn,
@@ -18,6 +19,8 @@ const route = Router();
 
 route.use(authenticate);
 
+
+route.get("/unit-available", loanGetUnitAvailable);
 route.post("/", validate(postLoanSchema), loanCreate);
 route.get("/", loanGet);
 route.get("/:id", loanGetById);

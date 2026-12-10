@@ -72,7 +72,7 @@ export interface UnitRes {
   code: string;
   imgUrl: string | null;
   status: UnitStatus;
-  isArchived: boolean;
+  isArchived?: boolean;
 }
 
 export interface GetItemReq {

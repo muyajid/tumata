@@ -370,13 +370,13 @@ export const importUser = async (data: Buffer): Promise<ImportUserRes> => {
 
       await db.insert(users).values(preparedUsers.map((i) => i.data));
 
-      // for (const i of preparedUsers) {
-      //   await sendCredential({
-      //     to: i.data.email,
-      //     username: i.data.username,
-      //     password: i.plainPassword,
-      //   });
-      // }
+      for (const i of preparedUsers) {
+        await sendCredential({
+          to: i.data.email,
+          username: i.data.username,
+          password: i.plainPassword,
+        });
+      }
     }
 
     return {

@@ -94,6 +94,12 @@ export interface ReturnLoanRes extends LoanActionRes {
   images: string[]
 }
 
+export interface GetUnitAvailableReq {
+  itemId: string;
+  borrowedDate: string;
+  returnDate: string;
+}
+
 export const postLoanSchema = Joi.object({
   userId: Joi.string().uuid().optional().messages({
     "string.guid": "Id pengguna tidak valid",
