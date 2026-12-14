@@ -83,7 +83,7 @@
 
 ### FR-4: Kelola Peminjaman
 - **Pengajuan:** User mengajukan peminjaman; Admin/Super Admin juga dapat mencatat peminjaman langsung.
-- **Ubah status** oleh Admin/Super Admin:
+- **Ubah status** oleh Admin:
   - **Diterima**
   - **Ditolak** (wajib mengisi alasan)
   - **Diserahkan** (barang sudah diserahkan admin ke user)

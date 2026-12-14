@@ -99,16 +99,26 @@ export function getLocations(
 export interface GetItemsParams {
   page: number
   limit: number
+  search?: string
+  departmentId?: string
+  locationId?: string
 }
 
 export function getItems({
   page,
   limit,
+  search,
+  departmentId,
+  locationId,
 }: GetItemsParams): Promise<PaginatedResponse<Item>> {
   const query = new URLSearchParams({
     page: String(page),
     limit: String(limit),
   })
+
+  if (search) query.set('search', search)
+  if (departmentId) query.set('departmentId', departmentId)
+  if (locationId) query.set('locationId', locationId)
 
   return apiRequest<PaginatedResponse<Item>>(
     `/api/inventory/item?${query.toString()}`,

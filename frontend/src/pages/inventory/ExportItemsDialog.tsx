@@ -6,16 +6,28 @@ import { Modal } from '../../components/common/Modal'
 import { ProgressBar } from '../../components/common/ProgressBar'
 import { Select } from '../../components/common/Select'
 import type { SelectOption } from '../../components/common/Select'
-import { useDepartments } from '../../hooks/useDepartments'
-import { useLocations } from '../../hooks/useLocations'
 import { exportItems } from '../../services/inventory'
+import type { Department } from '../../types/department'
+import type { Location } from '../../types/location'
 import { downloadFile } from '../../utils/download'
 import { getErrorMessage } from '../../utils/error'
+
+export interface ExportItemsFilterOptions {
+  departments: Department[]
+  locations: Location[]
+  isDepartmentsLoading: boolean
+  isLocationsLoading: boolean
+  departmentsError: string | null
+  locationsError: string | null
+  refetchDepartments: () => void
+  refetchLocations: () => void
+}
 
 interface ExportItemsDialogProps {
   open: boolean
   onClose: () => void
   onExported: (message: string) => void
+  filterOptions: ExportItemsFilterOptions
 }
 
 type ExportPhase = 'idle' | 'downloading' | 'done'
@@ -26,6 +38,7 @@ export function ExportItemsDialog({
   open,
   onClose,
   onExported,
+  filterOptions,
 }: ExportItemsDialogProps) {
   const [departmentCode, setDepartmentCode] = useState('')
   const [locationCode, setLocationCode] = useState('')
@@ -36,17 +49,14 @@ export function ExportItemsDialog({
 
   const {
     departments,
-    isLoading: isDepartmentsLoading,
-    error: departmentsError,
-    refetch: refetchDepartments,
-  } = useDepartments(open)
-
-  const {
     locations,
-    isLoading: isLocationsLoading,
-    error: locationsError,
-    refetch: refetchLocations,
-  } = useLocations(open)
+    isDepartmentsLoading,
+    isLocationsLoading,
+    departmentsError,
+    locationsError,
+    refetchDepartments,
+    refetchLocations,
+  } = filterOptions
 
   const isDownloading = phase === 'downloading'
 

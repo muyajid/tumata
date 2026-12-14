@@ -6,15 +6,19 @@ import { Input } from '../../components/common/Input'
 import { Modal } from '../../components/common/Modal'
 import { Select } from '../../components/common/Select'
 import type { SelectOption } from '../../components/common/Select'
-import { useDepartments } from '../../hooks/useDepartments'
 import { createItem } from '../../services/inventory'
 import { ApiError } from '../../services/api'
+import type { Department } from '../../types/department'
 import { getErrorMessage } from '../../utils/error'
 
 interface CreateItemDialogProps {
   open: boolean
   onClose: () => void
   onCreated: (message: string) => void
+  departments: Department[]
+  isDepartmentsLoading: boolean
+  departmentsError: string | null
+  refetchDepartments: () => void
 }
 
 interface ItemForm {
@@ -47,18 +51,15 @@ export function CreateItemDialog({
   open,
   onClose,
   onCreated,
+  departments,
+  isDepartmentsLoading,
+  departmentsError,
+  refetchDepartments,
 }: CreateItemDialogProps) {
   const [form, setForm] = useState<ItemForm>(initialForm)
   const [fieldErrors, setFieldErrors] = useState<ItemFieldErrors>({})
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const {
-    departments,
-    isLoading: isDepartmentsLoading,
-    error: departmentsError,
-    refetch: refetchDepartments,
-  } = useDepartments(open)
 
   const selectedDepartment = departments.find(
     (department) => department.id === form.departmentId,

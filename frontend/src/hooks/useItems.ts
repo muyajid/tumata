@@ -4,6 +4,12 @@ import type { Pagination } from '../types/api'
 import type { Item } from '../types/item'
 import { getErrorMessage } from '../utils/error'
 
+export interface UseItemsFilters {
+  search?: string
+  departmentId?: string
+  locationId?: string
+}
+
 interface ItemsSnapshot {
   requestKey: string
   items: Item[]
@@ -19,15 +25,26 @@ interface UseItemsResult {
   refetch: () => void
 }
 
-export function useItems(page: number, limit: number): UseItemsResult {
+export function useItems(
+  page: number,
+  limit: number,
+  filters: UseItemsFilters = {},
+): UseItemsResult {
+  const { search = '', departmentId = '', locationId = '' } = filters
   const [reloadKey, setReloadKey] = useState(0)
   const [snapshot, setSnapshot] = useState<ItemsSnapshot | null>(null)
-  const requestKey = `${page}:${limit}:${reloadKey}`
+  const requestKey = `${page}:${limit}:${search}:${departmentId}:${locationId}:${reloadKey}`
 
   useEffect(() => {
     let isActive = true
 
-    getItems({ page, limit })
+    getItems({
+      page,
+      limit,
+      search: search || undefined,
+      departmentId: departmentId || undefined,
+      locationId: locationId || undefined,
+    })
       .then((response) => {
         if (!isActive) return
         setSnapshot({
@@ -50,7 +67,7 @@ export function useItems(page: number, limit: number): UseItemsResult {
     return () => {
       isActive = false
     }
-  }, [page, limit, requestKey])
+  }, [page, limit, search, departmentId, locationId, requestKey])
 
   const refetch = useCallback(() => {
     setReloadKey((key) => key + 1)
