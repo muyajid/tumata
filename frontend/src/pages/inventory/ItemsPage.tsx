@@ -1,5 +1,15 @@
 import { useCallback, useState } from 'react'
-import { Download, Eye, Package, Plus, Search, Upload, X } from 'lucide-react'
+import type { ReactNode } from 'react'
+import {
+  Download,
+  Eye,
+  Package,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Upload,
+  X,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Alert } from '../../components/common/Alert'
 import { Badge } from '../../components/common/Badge'
@@ -22,69 +32,128 @@ import { ExportItemsDialog } from './ExportItemsDialog'
 import { ImportItemsDialog } from './ImportItemsDialog'
 
 const PAGE_LIMIT = 10
+const TABLE_COLUMNS = 6
+
+const detailLinkClass =
+  'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 shadow-xs transition-colors duration-150 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none'
+
+/* ---------- Bagian kecil yang dipakai ulang ---------- */
+
+function FilterField({
+  id,
+  label,
+  children,
+}: {
+  id: string
+  label: string
+  children: ReactNode
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium text-gray-700">
+        {label}
+      </label>
+      {children}
+    </div>
+  )
+}
 
 function ItemIdentity({ item }: { item: Item }) {
   return (
     <div className="min-w-0">
-      <p className="font-medium whitespace-nowrap text-gray-900">{item.name}</p>
-      <p className="text-xs whitespace-nowrap text-gray-500">{item.code}</p>
+      <p className="font-semibold whitespace-nowrap text-gray-900">
+        {item.name}
+      </p>
+      <p className="font-mono text-xs whitespace-nowrap text-gray-500">
+        {item.code}
+      </p>
     </div>
   )
 }
 
-function DepartmentCell({ item }: { item: Item }) {
+function NameCodeCell({ name, code }: { name: string; code: string }) {
   return (
     <div className="whitespace-nowrap">
-      <p className="text-gray-900">{item.department.name}</p>
-      <p className="text-xs text-gray-500">{item.department.code}</p>
+      <p className="text-gray-900">{name}</p>
+      <p className="font-mono text-xs text-gray-500">{code}</p>
     </div>
   )
 }
 
-function LocationCell({ item }: { item: Item }) {
+function EmptyState({ hasActiveFilter }: { hasActiveFilter: boolean }) {
   return (
-    <div className="whitespace-nowrap">
-      <p className="text-gray-900">{item.location.name}</p>
-      <p className="text-xs text-gray-500">{item.location.code}</p>
+    <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
+      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gray-100">
+        <Package className="h-5 w-5 text-gray-400" aria-hidden="true" />
+      </span>
+      <p className="text-sm font-medium text-gray-900">
+        {hasActiveFilter ? 'Tidak ada barang yang cocok' : 'Belum ada barang'}
+      </p>
+      <p className="max-w-xs text-sm text-gray-500">
+        {hasActiveFilter
+          ? 'Coba ubah kata kunci atau filter.'
+          : 'Barang yang ditambahkan akan muncul di sini.'}
+      </p>
     </div>
   )
 }
+
+/* ---------- Tampilan mobile ---------- */
 
 function ItemMobileCard({ item }: { item: Item }) {
   return (
-    <li className="space-y-2 border-b border-gray-100 p-3 last:border-b-0">
-      <div className="flex items-start justify-between gap-2">
-        <ItemIdentity item={item} />
+    <li className="space-y-3 border-b border-gray-100 p-4 last:border-b-0">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-gray-900">
+            {item.name}
+          </p>
+          <p className="truncate font-mono text-xs text-gray-500">
+            {item.code}
+          </p>
+        </div>
         <Badge variant="blue">{item.quantity ?? 0} unit</Badge>
       </div>
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-        <div>
-          <dt className="text-gray-500">Department</dt>
-          <dd className="font-medium text-gray-900">
-            {item.department.name} ({item.department.code})
+
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg bg-gray-50 px-3 py-2.5 text-sm">
+        <div className="min-w-0">
+          <dt className="text-xs text-gray-500">Department</dt>
+          <dd className="mt-0.5 truncate font-medium text-gray-900">
+            {item.department.name}
+          </dd>
+          <dd className="font-mono text-xs text-gray-500">
+            {item.department.code}
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-xs text-gray-500">Lokasi</dt>
+          <dd className="mt-0.5 truncate font-medium text-gray-900">
+            {item.location.name}
+          </dd>
+          <dd className="font-mono text-xs text-gray-500">
+            {item.location.code}
           </dd>
         </div>
         <div>
-          <dt className="text-gray-500">Lokasi</dt>
-          <dd className="font-medium text-gray-900">
-            {item.location.name} ({item.location.code})
+          <dt className="text-xs text-gray-500">Tahun pengadaan</dt>
+          <dd className="mt-0.5 font-medium text-gray-900">
+            {item.procurementYear}
           </dd>
-        </div>
-        <div>
-          <dt className="text-gray-500">Tahun</dt>
-          <dd className="font-medium text-gray-900">{item.procurementYear}</dd>
         </div>
       </dl>
+
       <Link
         to={itemDetailPath(item.id)}
-        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none sm:min-h-9"
+        className={`${detailLinkClass} w-full`}
       >
         <Eye className="h-4 w-4" aria-hidden="true" />
-        Lihat
+        Lihat detail
       </Link>
     </li>
   )
 }
+
+/* ---------- Halaman ---------- */
 
 export function ItemsPage() {
   const { user } = useAuth()
@@ -96,6 +165,7 @@ export function ItemsPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [isImportOpen, setIsImportOpen] = useState(false)
   const [isExportOpen, setIsExportOpen] = useState(false)
+  const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [toast, setToast] = useState<{
     message: string
     variant: ToastVariant
@@ -143,9 +213,7 @@ export function ItemsPage() {
   ]
 
   const filteredLocations = departmentId
-    ? locations.filter(
-        (location) => location.department?.id === departmentId,
-      )
+    ? locations.filter((location) => location.department?.id === departmentId)
     : locations
 
   const locationOptions: SelectOption[] = [
@@ -207,29 +275,29 @@ export function ItemsPage() {
     ? Math.min(pagination.page * pagination.limit, pagination.total)
     : 0
 
+  const activeFilterCount =
+    (departmentId !== '' ? 1 : 0) + (locationId !== '' ? 1 : 0)
+
   return (
-    <div className="space-y-3">
-      <header className="flex flex-wrap items-start justify-between gap-2">
+    <div className="space-y-5">
+      {/* Header halaman + aksi */}
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-lg font-semibold text-gray-900">Barang</h1>
-          <p className="text-sm text-gray-500">
+          <h1 className="text-xl font-semibold tracking-tight text-gray-900">
+            Barang
+          </h1>
+          <p className="mt-0.5 text-sm text-gray-500">
             Data barang inventaris beserta department dan lokasinya.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => setIsExportOpen(true)}
-          >
+          <Button variant="secondary" onClick={() => setIsExportOpen(true)}>
             <Download className="h-4 w-4" aria-hidden="true" />
             Export
           </Button>
           {isSuperAdmin ? (
             <>
-              <Button
-                variant="secondary"
-                onClick={() => setIsImportOpen(true)}
-              >
+              <Button variant="secondary" onClick={() => setIsImportOpen(true)}>
                 <Upload className="h-4 w-4" aria-hidden="true" />
                 Import
               </Button>
@@ -242,80 +310,133 @@ export function ItemsPage() {
         </div>
       </header>
 
-      <section className="rounded-xl border border-gray-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
-          <h2 className="text-sm font-medium text-gray-900">Daftar barang</h2>
-          {pagination ? (
-            <Badge variant="blue">{pagination.total} barang</Badge>
-          ) : null}
-        </div>
-
-        <div className="flex flex-col gap-2 border-b border-gray-200 p-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="relative w-full sm:max-w-xs">
+      {/* Pencarian + filter */}
+      <section
+        aria-label="Filter barang"
+        className="rounded-xl border border-gray-200 bg-white p-4 shadow-xs"
+      >
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
             <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-gray-400"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400"
               aria-hidden="true"
             />
             <input
+              id="filter-search"
               type="search"
               value={search}
               onChange={(event) => handleSearchChange(event.target.value)}
               placeholder="Cari nama atau kode barang"
               aria-label="Cari barang"
-              className="min-h-10 w-full rounded-lg border border-gray-300 bg-white py-2 pr-3 pl-8 text-sm text-gray-900 transition-colors duration-150 placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 focus:outline-none motion-reduce:transition-none"
+              className="min-h-10 w-full rounded-lg border border-gray-300 bg-white py-2 pr-3 pl-9 text-sm text-gray-900 shadow-xs transition-colors duration-150 placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 focus:outline-none motion-reduce:transition-none"
             />
           </div>
 
-          <Select
-            id="filter-department"
-            label="Filter department"
-            value={departmentId}
-            onChange={(event) =>
-              handleDepartmentChange(event.target.value)
-            }
-            options={departmentOptions}
-            disabled={isDepartmentsLoading}
-          />
-
-          <Select
-            id="filter-location"
-            label="Filter lokasi"
-            value={locationId}
-            onChange={(event) => handleLocationChange(event.target.value)}
-            options={locationOptions}
-            disabled={isLocationsLoading}
-          />
+          <button
+            type="button"
+            onClick={() => setIsFilterOpen((previous) => !previous)}
+            aria-expanded={isFilterOpen}
+            aria-controls="items-filter-panel"
+            aria-label="Filter department dan lokasi"
+            className={`relative inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium shadow-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none ${
+              isFilterOpen || activeFilterCount > 0
+                ? 'border-blue-300 bg-blue-50 text-blue-700'
+                : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Filter</span>
+            {activeFilterCount > 0 ? (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1 text-xs font-semibold text-white">
+                {activeFilterCount}
+              </span>
+            ) : null}
+          </button>
 
           {hasActiveFilter ? (
-            <Button variant="ghost" onClick={resetFilters}>
+            <Button
+              variant="ghost"
+              onClick={resetFilters}
+              aria-label="Reset filter"
+            >
               <X className="h-4 w-4" aria-hidden="true" />
-              Reset
+              <span className="hidden sm:inline">Reset</span>
             </Button>
           ) : null}
+        </div>
 
-          {departmentsError ? (
-            <button
-              type="button"
-              onClick={refetchDepartments}
-              className="text-left text-xs font-medium text-red-600 underline-offset-2 hover:underline"
-            >
-              Gagal memuat department. Coba lagi
-            </button>
-          ) : null}
+        {isFilterOpen ? (
+          <div
+            id="items-filter-panel"
+            className="mt-4 space-y-3 border-t border-gray-100 pt-4"
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FilterField id="filter-department" label="Department">
+                <Select
+                  id="filter-department"
+                  label="Filter department"
+                  value={departmentId}
+                  onChange={(event) =>
+                    handleDepartmentChange(event.target.value)
+                  }
+                  options={departmentOptions}
+                  disabled={isDepartmentsLoading}
+                  className="w-full"
+                />
+              </FilterField>
 
-          {locationsError ? (
-            <button
-              type="button"
-              onClick={refetchLocations}
-              className="text-left text-xs font-medium text-red-600 underline-offset-2 hover:underline"
-            >
-              Gagal memuat lokasi. Coba lagi
-            </button>
+              <FilterField id="filter-location" label="Lokasi">
+                <Select
+                  id="filter-location"
+                  label="Filter lokasi"
+                  value={locationId}
+                  onChange={(event) =>
+                    handleLocationChange(event.target.value)
+                  }
+                  options={locationOptions}
+                  disabled={isLocationsLoading}
+                  className="w-full"
+                />
+              </FilterField>
+            </div>
+
+            {departmentsError || locationsError ? (
+              <div className="flex flex-col gap-1">
+                {departmentsError ? (
+                  <button
+                    type="button"
+                    onClick={refetchDepartments}
+                    className="text-left text-xs font-medium text-red-600 underline-offset-2 hover:underline"
+                  >
+                    Gagal memuat department. Coba lagi
+                  </button>
+                ) : null}
+                {locationsError ? (
+                  <button
+                    type="button"
+                    onClick={refetchLocations}
+                    className="text-left text-xs font-medium text-red-600 underline-offset-2 hover:underline"
+                  >
+                    Gagal memuat lokasi. Coba lagi
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </section>
+
+      {/* Daftar */}
+      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
+        <div className="flex items-center justify-between gap-2 border-b border-gray-200 px-4 py-3">
+          <h2 className="text-sm font-semibold text-gray-900">Daftar barang</h2>
+          {pagination ? (
+            <Badge variant="blue">{pagination.total} barang</Badge>
           ) : null}
         </div>
 
         {error ? (
-          <div className="space-y-2 p-3">
+          <div className="space-y-3 p-4">
             <Alert variant="error">{error}</Alert>
             <Button variant="secondary" onClick={refetch}>
               Coba lagi
@@ -323,26 +444,27 @@ export function ItemsPage() {
           </div>
         ) : (
           <>
+            {/* Tabel (desktop) */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="min-w-full divide-y divide-gray-200 text-sm">
-                <thead className="bg-gray-50 text-left text-xs font-medium tracking-wide text-gray-500 uppercase">
-                  <tr>
-                    <th scope="col" className="px-3 py-2">
+              <table className="min-w-full text-sm">
+                <thead className="bg-gray-50 text-left text-xs font-medium text-gray-500">
+                  <tr className="border-b border-gray-200">
+                    <th scope="col" className="px-4 py-3">
                       Barang
                     </th>
-                    <th scope="col" className="px-3 py-2">
+                    <th scope="col" className="px-4 py-3">
                       Department
                     </th>
-                    <th scope="col" className="px-3 py-2">
+                    <th scope="col" className="px-4 py-3">
                       Lokasi
                     </th>
-                    <th scope="col" className="px-3 py-2">
+                    <th scope="col" className="px-4 py-3">
                       Tahun
                     </th>
-                    <th scope="col" className="px-3 py-2">
+                    <th scope="col" className="px-4 py-3">
                       Unit
                     </th>
-                    <th scope="col" className="px-3 py-2 text-right">
+                    <th scope="col" className="px-4 py-3 text-right">
                       Aksi
                     </th>
                   </tr>
@@ -351,32 +473,19 @@ export function ItemsPage() {
                   {isLoading ? (
                     Array.from({ length: 5 }).map((_, rowIndex) => (
                       <tr key={rowIndex}>
-                        {Array.from({ length: 6 }).map((__, cellIndex) => (
-                          <td key={cellIndex} className="px-3 py-2">
-                            <div className="h-4 w-full max-w-32 animate-pulse rounded bg-gray-100" />
-                          </td>
-                        ))}
+                        {Array.from({ length: TABLE_COLUMNS }).map(
+                          (__, cellIndex) => (
+                            <td key={cellIndex} className="px-4 py-4">
+                              <div className="h-4 w-full max-w-32 animate-pulse rounded bg-gray-100" />
+                            </td>
+                          ),
+                        )}
                       </tr>
                     ))
                   ) : items.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-3 py-6">
-                        <div className="flex flex-col items-center gap-1 text-center">
-                          <Package
-                            className="h-5 w-5 text-gray-400"
-                            aria-hidden="true"
-                          />
-                          <p className="text-sm font-medium text-gray-900">
-                            {hasActiveFilter
-                              ? 'Tidak ada barang yang cocok'
-                              : 'Belum ada barang'}
-                          </p>
-                          <p className="text-xs text-gray-500">
-                            {hasActiveFilter
-                              ? 'Coba ubah kata kunci atau filter.'
-                              : 'Data barang tidak ditemukan.'}
-                          </p>
-                        </div>
+                      <td colSpan={TABLE_COLUMNS}>
+                        <EmptyState hasActiveFilter={hasActiveFilter} />
                       </td>
                     </tr>
                   ) : (
@@ -385,30 +494,35 @@ export function ItemsPage() {
                         key={item.id}
                         className="transition-colors duration-150 hover:bg-gray-50 motion-reduce:transition-none"
                       >
-                        <td className="px-3 py-2">
+                        <td className="px-4 py-3 align-middle">
                           <ItemIdentity item={item} />
                         </td>
-                        <td className="px-3 py-2">
-                          <DepartmentCell item={item} />
+                        <td className="px-4 py-3 align-middle">
+                          <NameCodeCell
+                            name={item.department.name}
+                            code={item.department.code}
+                          />
                         </td>
-                        <td className="px-3 py-2">
-                          <LocationCell item={item} />
+                        <td className="px-4 py-3 align-middle">
+                          <NameCodeCell
+                            name={item.location.name}
+                            code={item.location.code}
+                          />
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-gray-700">
+                        <td className="px-4 py-3 align-middle whitespace-nowrap text-gray-700">
                           {item.procurementYear}
                         </td>
-                        <td className="px-3 py-2">
-                          <Badge variant="blue">
-                            {item.quantity ?? 0}
-                          </Badge>
+                        <td className="px-4 py-3 align-middle">
+                          <Badge variant="blue">{item.quantity ?? 0}</Badge>
                         </td>
-                        <td className="px-3 py-2 text-right">
+                        <td className="px-4 py-3 text-right align-middle">
                           <Link
                             to={itemDetailPath(item.id)}
-                            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none sm:min-h-9"
+                            className={detailLinkClass}
                           >
                             <Eye className="h-4 w-4" aria-hidden="true" />
                             Lihat
+                            <span className="sr-only">detail {item.name}</span>
                           </Link>
                         </td>
                       </tr>
@@ -418,48 +532,31 @@ export function ItemsPage() {
               </table>
             </div>
 
+            {/* Kartu (mobile) */}
             <ul className="md:hidden">
               {isLoading ? (
                 Array.from({ length: 3 }).map((_, index) => (
                   <li
                     key={index}
-                    className="space-y-2 border-b border-gray-100 p-3 last:border-b-0"
+                    className="space-y-3 border-b border-gray-100 p-4 last:border-b-0"
                   >
                     <div className="h-4 w-40 animate-pulse rounded bg-gray-100" />
-                    <div className="h-3 w-24 animate-pulse rounded bg-gray-100" />
-                    <div className="h-3 w-full animate-pulse rounded bg-gray-100" />
+                    <div className="h-16 w-full animate-pulse rounded-lg bg-gray-100" />
                   </li>
                 ))
               ) : items.length === 0 ? (
-                <li className="px-3 py-6">
-                  <div className="flex flex-col items-center gap-1 text-center">
-                    <Package
-                      className="h-5 w-5 text-gray-400"
-                      aria-hidden="true"
-                    />
-                    <p className="text-sm font-medium text-gray-900">
-                      {hasActiveFilter
-                        ? 'Tidak ada barang yang cocok'
-                        : 'Belum ada barang'}
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      {hasActiveFilter
-                        ? 'Coba ubah kata kunci atau filter.'
-                        : 'Data barang tidak ditemukan.'}
-                    </p>
-                  </div>
+                <li>
+                  <EmptyState hasActiveFilter={hasActiveFilter} />
                 </li>
               ) : (
-                items.map((item) => (
-                  <ItemMobileCard key={item.id} item={item} />
-                ))
+                items.map((item) => <ItemMobileCard key={item.id} item={item} />)
               )}
             </ul>
           </>
         )}
 
         {pagination ? (
-          <div className="flex flex-col gap-2 border-t border-gray-200 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 border-t border-gray-200 bg-gray-50/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-gray-500">
               Menampilkan {startItem}–{endItem} dari {pagination.total} barang
             </p>
@@ -494,9 +591,7 @@ export function ItemsPage() {
       <ExportItemsDialog
         open={isExportOpen}
         onClose={() => setIsExportOpen(false)}
-        onExported={(message) =>
-          setToast({ message, variant: 'success' })
-        }
+        onExported={(message) => setToast({ message, variant: 'success' })}
         filterOptions={{
           departments,
           locations,

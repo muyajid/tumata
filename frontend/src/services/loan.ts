@@ -1,6 +1,11 @@
 import type { LoanDateType } from '../constant/loan-date-type'
-import type { PaginatedResponse } from '../types/api'
-import type { Loan } from '../types/loan'
+import type { ApiSuccessResponse, PaginatedResponse } from '../types/api'
+import type {
+  AvailableUnit,
+  CreateLoanPayload,
+  CreatedLoan,
+  Loan,
+} from '../types/loan'
 import { apiRequest } from './api'
 
 export interface GetLoansParams {
@@ -31,4 +36,44 @@ export function getLoans({
   if (dateTo) query.set('dateTo', dateTo)
 
   return apiRequest<PaginatedResponse<Loan>>(`/api/loan?${query.toString()}`)
+}
+
+export interface GetAvailableUnitsParams {
+  itemId: string
+  borrowedDate: string
+  returnDate: string
+}
+
+export function getAvailableUnits({
+  itemId,
+  borrowedDate,
+  returnDate,
+}: GetAvailableUnitsParams): Promise<ApiSuccessResponse<AvailableUnit[]>> {
+  const query = new URLSearchParams({
+    itemId,
+    borrowedDate,
+    returnDate,
+  })
+
+  return apiRequest<ApiSuccessResponse<AvailableUnit[]>>(
+    `/api/loan/unit-available?${query.toString()}`,
+  )
+}
+
+export function createLoan(
+  payload: CreateLoanPayload,
+): Promise<ApiSuccessResponse<CreatedLoan>> {
+  return apiRequest<ApiSuccessResponse<CreatedLoan>>('/api/loan', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function approveLoan(
+  loanId: string,
+): Promise<ApiSuccessResponse<CreatedLoan>> {
+  return apiRequest<ApiSuccessResponse<CreatedLoan>>(
+    `/api/loan/approve/${encodeURIComponent(loanId)}`,
+    { method: 'PATCH' },
+  )
 }

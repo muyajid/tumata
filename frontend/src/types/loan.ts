@@ -1,4 +1,5 @@
 import type { LoanStatus } from '../constant/loan-status'
+import type { UnitStatus } from '../constant/unit-status'
 
 export interface LoanUser {
   username: string
@@ -24,4 +25,24 @@ export interface Loan {
   createdAt: string
   updatedAt?: string
   rejectedReason?: string | null
+}
+
+export interface CreateLoanPayload {
+  unitId: string
+  userId: string
+  purpose: string
+  borrowedDate: string
+  returnDate: string
+}
+
+export interface CreatedLoan {
+  code: string
+  status: LoanStatus
+}
+
+export interface AvailableUnit {
+  id: string
+  code: string
+  imgUrl: string | null
+  status: UnitStatus
 }

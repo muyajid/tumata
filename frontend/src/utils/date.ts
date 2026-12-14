@@ -26,3 +26,20 @@ export function getOverdueDuration(returnDate: string): string {
   if (hours > 0) return `Terlambat ${hours} jam`
   return 'Terlambat kurang dari 1 jam'
 }
+
+export function dateTimeLocalToIso(value: string): string | null {
+  if (!value) return null
+
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+
+  return date.toISOString()
+}
+
+export function toDateTimeLocalValue(date: Date): string {
+  const pad = (value: number): string => String(value).padStart(2, '0')
+
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate(),
+  )}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
