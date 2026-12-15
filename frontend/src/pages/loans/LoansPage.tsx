@@ -2,7 +2,6 @@ import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   ArrowLeftRight,
-  ChevronRight,
   Hourglass,
   Plus,
   Search,
@@ -17,6 +16,7 @@ import { Select } from '../../components/common/Select'
 import type { SelectOption } from '../../components/common/Select'
 import { Toast } from '../../components/common/Toast'
 import type { ToastVariant } from '../../components/common/Toast'
+import { ViewDetailAction } from '../../components/common/ViewDetailAction'
 import { LOAN_DATE_TYPES } from '../../constant/loan-date-type'
 import type { LoanDateType } from '../../constant/loan-date-type'
 import { LOAN_STATUSES, LOAN_STATUS_BADGE } from '../../constant/loan-status'
@@ -528,17 +528,10 @@ export function LoansPage() {
                           </td>
                           <td className="px-4 py-3 text-right align-middle">
                             <div className="flex items-center justify-end gap-2">
-                              <button
-                                type="button"
+                              <ViewDetailAction
+                                label={`Lihat detail ${loan.code}`}
                                 onClick={() => setSelectedLoanId(loan.id)}
-                                aria-label={`Lihat detail ${loan.code}`}
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-600 shadow-xs transition-colors duration-150 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none"
-                              >
-                                <ChevronRight
-                                  className="h-4 w-4"
-                                  aria-hidden="true"
-                                />
-                              </button>
+                              />
                             </div>
                           </td>
                         </tr>

@@ -6,7 +6,7 @@ import type {
   CreatedLoan,
   Loan,
 } from '../types/loan'
-import { apiRequest } from './api'
+import { apiRequest, apiUpload } from './api'
 
 export interface GetLoansParams {
   page: number
@@ -94,5 +94,29 @@ export function rejectLoan(
       method: 'PATCH',
       body: JSON.stringify({ reason }),
     },
+  )
+}
+
+export function handOverLoan(
+  loanId: string,
+): Promise<ApiSuccessResponse<CreatedLoan>> {
+  return apiRequest<ApiSuccessResponse<CreatedLoan>>(
+    `/api/loan/handover/${encodeURIComponent(loanId)}`,
+    { method: 'PATCH' },
+  )
+}
+
+export function returnLoan(
+  loanId: string,
+  images: File[],
+  onProgress?: (percent: number) => void,
+): Promise<ApiSuccessResponse<CreatedLoan & { images: string[] }>> {
+  const formData = new FormData()
+  images.forEach((image) => formData.append('images', image))
+
+  return apiUpload<ApiSuccessResponse<CreatedLoan & { images: string[] }>>(
+    `/api/loan/return/${encodeURIComponent(loanId)}`,
+    formData,
+    { method: 'PATCH', onProgress },
   )
 }

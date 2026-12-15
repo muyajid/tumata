@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react'
-import { Building2, Eye, Pencil, Plus } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Building2, Pencil, Plus } from 'lucide-react'
 import { Alert } from '../../components/common/Alert'
 import { Badge } from '../../components/common/Badge'
 import { Button } from '../../components/common/Button'
 import { Toast } from '../../components/common/Toast'
 import type { ToastVariant } from '../../components/common/Toast'
+import { ViewDetailAction } from '../../components/common/ViewDetailAction'
 import { ROLES } from '../../constant/role'
 import { departmentDetailPath } from '../../constant/routes'
 import { useAuth } from '../../hooks/useAuth'
@@ -140,13 +140,10 @@ export function DepartmentsPage() {
                       </td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
-                          <Link
+                          <ViewDetailAction
                             to={departmentDetailPath(department.id)}
-                            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none sm:min-h-9"
-                          >
-                            <Eye className="h-4 w-4" aria-hidden="true" />
-                            Lihat
-                          </Link>
+                            label={`Lihat detail ${department.name}`}
+                          />
                           {isSuperAdmin ? (
                             <button
                               type="button"

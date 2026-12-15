@@ -2,7 +2,6 @@ import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   Download,
-  Eye,
   Package,
   Plus,
   Search,
@@ -10,7 +9,6 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
 import { Alert } from '../../components/common/Alert'
 import { Badge } from '../../components/common/Badge'
 import { Button } from '../../components/common/Button'
@@ -19,6 +17,7 @@ import { Select } from '../../components/common/Select'
 import type { SelectOption } from '../../components/common/Select'
 import { Toast } from '../../components/common/Toast'
 import type { ToastVariant } from '../../components/common/Toast'
+import { ViewDetailAction } from '../../components/common/ViewDetailAction'
 import { ROLES } from '../../constant/role'
 import { itemDetailPath } from '../../constant/routes'
 import { useAuth } from '../../hooks/useAuth'
@@ -33,9 +32,6 @@ import { ImportItemsDialog } from './ImportItemsDialog'
 
 const PAGE_LIMIT = 10
 const TABLE_COLUMNS = 6
-
-const detailLinkClass =
-  'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 shadow-xs transition-colors duration-150 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none'
 
 /* ---------- Bagian kecil yang dipakai ulang ---------- */
 
@@ -142,13 +138,10 @@ function ItemMobileCard({ item }: { item: Item }) {
         </div>
       </dl>
 
-      <Link
+      <ViewDetailAction
         to={itemDetailPath(item.id)}
-        className={`${detailLinkClass} w-full`}
-      >
-        <Eye className="h-4 w-4" aria-hidden="true" />
-        Lihat detail
-      </Link>
+        label={`Lihat detail ${item.name}`}
+      />
     </li>
   )
 }
@@ -516,14 +509,10 @@ export function ItemsPage() {
                           <Badge variant="blue">{item.quantity ?? 0}</Badge>
                         </td>
                         <td className="px-4 py-3 text-right align-middle">
-                          <Link
+                          <ViewDetailAction
                             to={itemDetailPath(item.id)}
-                            className={detailLinkClass}
-                          >
-                            <Eye className="h-4 w-4" aria-hidden="true" />
-                            Lihat
-                            <span className="sr-only">detail {item.name}</span>
-                          </Link>
+                            label={`Lihat detail ${item.name}`}
+                          />
                         </td>
                       </tr>
                     ))
