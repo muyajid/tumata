@@ -12,6 +12,7 @@ interface ConfirmDialogProps {
   cancelLabel?: string
   variant?: ConfirmDialogVariant
   loading?: boolean
+  confirmDisabled?: boolean
   onConfirm: () => void
   onCancel: () => void
 }
@@ -24,6 +25,7 @@ export function ConfirmDialog({
   cancelLabel = 'Batal',
   variant = 'default',
   loading = false,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -43,6 +45,7 @@ export function ConfirmDialog({
             variant={variant === 'danger' ? 'danger' : 'primary'}
             onClick={onConfirm}
             loading={loading}
+            disabled={confirmDisabled}
           >
             {confirmLabel}
           </Button>

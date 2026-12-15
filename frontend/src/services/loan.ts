@@ -38,6 +38,12 @@ export function getLoans({
   return apiRequest<PaginatedResponse<Loan>>(`/api/loan?${query.toString()}`)
 }
 
+export function getLoan(loanId: string): Promise<ApiSuccessResponse<Loan>> {
+  return apiRequest<ApiSuccessResponse<Loan>>(
+    `/api/loan/${encodeURIComponent(loanId)}`,
+  )
+}
+
 export interface GetAvailableUnitsParams {
   itemId: string
   borrowedDate: string
@@ -75,5 +81,18 @@ export function approveLoan(
   return apiRequest<ApiSuccessResponse<CreatedLoan>>(
     `/api/loan/approve/${encodeURIComponent(loanId)}`,
     { method: 'PATCH' },
+  )
+}
+
+export function rejectLoan(
+  loanId: string,
+  reason: string,
+): Promise<ApiSuccessResponse<CreatedLoan>> {
+  return apiRequest<ApiSuccessResponse<CreatedLoan>>(
+    `/api/loan/reject/${encodeURIComponent(loanId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ reason }),
+    },
   )
 }

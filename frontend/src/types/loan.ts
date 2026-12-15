@@ -21,6 +21,13 @@ export interface Loan {
   returnDate: string
   actualReturnDate?: string | null
   purpose?: string
+  reviewedBy?: string | null
+  reviewedAt?: string | null
+  handedOverBy?: string | null
+  handedOverAt?: string | null
+  returnCheckedBy?: string | null
+  returnCheckedAt?: string | null
+  returnImages?: string[] | null
   status: LoanStatus
   createdAt: string
   updatedAt?: string

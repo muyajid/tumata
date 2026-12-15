@@ -2,9 +2,7 @@ import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   ArrowLeftRight,
-  Check,
   ChevronRight,
-  Eye,
   Hourglass,
   Plus,
   Search,
@@ -14,7 +12,6 @@ import {
 import { Alert } from '../../components/common/Alert'
 import { Badge } from '../../components/common/Badge'
 import { Button } from '../../components/common/Button'
-import { ConfirmDialog } from '../../components/common/ConfirmDialog'
 import { Pagination } from '../../components/common/Pagination'
 import { Select } from '../../components/common/Select'
 import type { SelectOption } from '../../components/common/Select'
@@ -27,10 +24,8 @@ import { ROLES } from '../../constant/role'
 import { useAuth } from '../../hooks/useAuth'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { useLoans } from '../../hooks/useLoans'
-import { approveLoan } from '../../services/loan'
 import type { Loan } from '../../types/loan'
 import { formatDateTime, getOverdueDuration } from '../../utils/date'
-import { getErrorMessage } from '../../utils/error'
 import { CreateLoanDialog } from './CreateLoanDialog'
 import { LoanDetailDialog } from './LoanDetailDialog'
 
@@ -52,8 +47,6 @@ function dateInputClass(isInvalid: boolean): string {
       : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500/30'
   }`
 }
-
-/* ---------- Bagian kecil yang dipakai ulang ---------- */
 
 function FilterField({
   id,
@@ -138,24 +131,27 @@ function EmptyState({ hasActiveFilter }: { hasActiveFilter: boolean }) {
   )
 }
 
-/* ---------- Tampilan mobile ---------- */
-
 function LoanCard({
   loan,
   onSelect,
-  onApprove,
-  isAdmin,
 }: {
   loan: Loan
   onSelect: (loan: Loan) => void
-  onApprove: (loan: Loan) => void
-  isAdmin: boolean
 }) {
   const isOverdue = loan.status === LOAN_STATUSES.OVERDUE
 
   return (
     <li
-      className={`space-y-3 border-b border-l-4 border-b-gray-100 p-4 last:border-b-0 ${
+      role="button"
+      tabIndex={0}
+      onClick={() => onSelect(loan)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onSelect(loan)
+        }
+      }}
+      className={`cursor-pointer space-y-3 border-b border-l-4 border-b-gray-100 p-4 transition-colors duration-150 last:border-b-0 hover:bg-gray-50/70 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 focus-visible:outline-none ${
         isOverdue ? 'border-l-red-500 bg-red-50/40' : 'border-l-transparent'
       }`}
     >
@@ -201,43 +197,9 @@ function LoanCard({
       </dl>
 
       {isOverdue ? <OverdueNote returnDate={loan.returnDate} /> : null}
-
-      {isAdmin ? (
-        <div
-          className={`flex items-center gap-2 ${
-            loan.status === LOAN_STATUSES.PENDING ? '' : 'justify-end'
-          }`}
-        >
-          {loan.status === LOAN_STATUSES.PENDING ? (
-            <Button className="flex-1" onClick={() => onApprove(loan)}>
-              <Check className="h-4 w-4" aria-hidden="true" />
-              Terima
-            </Button>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => onSelect(loan)}
-            aria-label={`Lihat detail ${loan.code}`}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-600 shadow-xs transition-colors duration-150 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none"
-          >
-            <ChevronRight className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </div>
-      ) : (
-        <Button
-          variant="secondary"
-          className="w-full"
-          onClick={() => onSelect(loan)}
-        >
-          <Eye className="h-4 w-4" aria-hidden="true" />
-          Lihat detail
-        </Button>
-      )}
     </li>
   )
 }
-
-/* ---------- Halaman ---------- */
 
 export function LoansPage() {
   const { user } = useAuth()
@@ -250,9 +212,7 @@ export function LoansPage() {
   )
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
-  const [selectedLoan, setSelectedLoan] = useState<Loan | null>(null)
-  const [loanToApprove, setLoanToApprove] = useState<Loan | null>(null)
-  const [isApproving, setIsApproving] = useState(false)
+  const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [toast, setToast] = useState<{
@@ -318,24 +278,11 @@ export function LoansPage() {
     refetch()
   }
 
-  async function handleApprove(): Promise<void> {
-    if (!loanToApprove) return
-
-    setIsApproving(true)
-
-    try {
-      const response = await approveLoan(loanToApprove.id)
-      setToast({
-        message: `Pengajuan ${response.data.code} diterima dengan status ${response.data.status}.`,
-        variant: 'success',
-      })
-      refetch()
-    } catch (error) {
-      setToast({ message: getErrorMessage(error), variant: 'error' })
-    } finally {
-      setIsApproving(false)
-      setLoanToApprove(null)
-    }
+  function handleDetailNotify(
+    message: string,
+    variant: 'success' | 'error',
+  ): void {
+    setToast({ message, variant })
   }
 
   const startItem = pagination
@@ -581,52 +528,17 @@ export function LoansPage() {
                           </td>
                           <td className="px-4 py-3 text-right align-middle">
                             <div className="flex items-center justify-end gap-2">
-                              {isAdmin &&
-                              loan.status === LOAN_STATUSES.PENDING ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setLoanToApprove(loan)}
-                                  className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white shadow-xs transition-colors duration-150 hover:bg-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none"
-                                >
-                                  <Check
-                                    className="h-4 w-4"
-                                    aria-hidden="true"
-                                  />
-                                  Terima
-                                  <span className="sr-only">
-                                    pengajuan {loan.code}
-                                  </span>
-                                </button>
-                              ) : null}
-
-                              {isAdmin ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedLoan(loan)}
-                                  aria-label={`Lihat detail ${loan.code}`}
-                                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-600 shadow-xs transition-colors duration-150 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none"
-                                >
-                                  <ChevronRight
-                                    className="h-4 w-4"
-                                    aria-hidden="true"
-                                  />
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedLoan(loan)}
-                                  className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 shadow-xs transition-colors duration-150 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none"
-                                >
-                                  <Eye
-                                    className="h-4 w-4"
-                                    aria-hidden="true"
-                                  />
-                                  Lihat
-                                  <span className="sr-only">
-                                    detail {loan.code}
-                                  </span>
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                onClick={() => setSelectedLoanId(loan.id)}
+                                aria-label={`Lihat detail ${loan.code}`}
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-600 shadow-xs transition-colors duration-150 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none"
+                              >
+                                <ChevronRight
+                                  className="h-4 w-4"
+                                  aria-hidden="true"
+                                />
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -662,9 +574,9 @@ export function LoansPage() {
                   <LoanCard
                     key={loan.id}
                     loan={loan}
-                    onSelect={setSelectedLoan}
-                    onApprove={setLoanToApprove}
-                    isAdmin={isAdmin}
+                    onSelect={(selectedLoan) =>
+                      setSelectedLoanId(selectedLoan.id)
+                    }
                   />
                 ))
               )}
@@ -690,11 +602,14 @@ export function LoansPage() {
         ) : null}
       </section>
 
-      {selectedLoan ? (
+      {selectedLoanId ? (
         <LoanDetailDialog
-          key={selectedLoan.id}
-          loan={selectedLoan}
-          onClose={() => setSelectedLoan(null)}
+          key={selectedLoanId}
+          loanId={selectedLoanId}
+          isAdmin={isAdmin}
+          onClose={() => setSelectedLoanId(null)}
+          onChanged={refetch}
+          onNotify={handleDetailNotify}
         />
       ) : null}
 
@@ -705,34 +620,6 @@ export function LoansPage() {
           onCreated={handleCreated}
         />
       ) : null}
-
-      <ConfirmDialog
-        open={loanToApprove !== null}
-        title="Terima pengajuan peminjaman?"
-        confirmLabel="Ya, terima"
-        loading={isApproving}
-        onConfirm={() => void handleApprove()}
-        onCancel={() => {
-          if (!isApproving) setLoanToApprove(null)
-        }}
-        message={
-          loanToApprove ? (
-            <div className="space-y-1.5">
-              <p>
-                Pengajuan{' '}
-                <span className="font-mono font-medium">
-                  {loanToApprove.code}
-                </span>{' '}
-                akan disetujui.
-              </p>
-              <p className="text-gray-600">
-                {loanToApprove.user.username} · {loanToApprove.itemName} (
-                {loanToApprove.unitCode})
-              </p>
-            </div>
-          ) : null
-        }
-      />
 
       <Toast
         message={toast?.message ?? null}
