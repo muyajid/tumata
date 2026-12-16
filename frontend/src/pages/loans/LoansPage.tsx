@@ -220,7 +220,8 @@ interface LoansPageProps {
 export function LoansPage({ scope = 'management' }: LoansPageProps) {
   const { user } = useAuth()
   const isAdmin = user?.role === ROLES.ADMIN
-  const isMine = scope === 'mine' || user?.role === ROLES.USER
+  const isUser = user?.role === ROLES.USER
+  const isMine = scope === 'mine' || isUser
 
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
@@ -631,6 +632,7 @@ export function LoansPage({ scope = 'management' }: LoansPageProps) {
           key={selectedLoanId}
           loanId={selectedLoanId}
           isAdmin={isAdmin}
+          isUser={isUser}
           onClose={() => setSelectedLoanId(null)}
           onChanged={refetch}
           onNotify={handleDetailNotify}

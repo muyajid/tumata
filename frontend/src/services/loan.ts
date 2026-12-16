@@ -75,6 +75,15 @@ export function createLoan(
   })
 }
 
+export function cancelLoan(
+  loanId: string,
+): Promise<ApiSuccessResponse<CreatedLoan>> {
+  return apiRequest<ApiSuccessResponse<CreatedLoan>>(
+    `/api/loan/cancel/${encodeURIComponent(loanId)}`,
+    { method: 'PATCH' },
+  )
+}
+
 export function approveLoan(
   loanId: string,
 ): Promise<ApiSuccessResponse<CreatedLoan>> {

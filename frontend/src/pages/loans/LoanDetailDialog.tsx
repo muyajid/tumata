@@ -3,6 +3,7 @@ import type { ChangeEvent } from 'react'
 import type { ReactNode } from 'react'
 import {
   AlertTriangle,
+  Ban,
   Building2,
   Camera,
   Check,
@@ -24,7 +25,14 @@ import { Modal } from '../../components/common/Modal'
 import { Textarea } from '../../components/common/Textarea'
 import { LOAN_REJECTION_REASON_OPTIONS } from '../../constant/loan-rejection-reason'
 import { LOAN_STATUSES, LOAN_STATUS_BADGE } from '../../constant/loan-status'
-import { approveLoan, getLoan, handOverLoan, rejectLoan, returnLoan } from '../../services/loan'
+import {
+  approveLoan,
+  cancelLoan,
+  getLoan,
+  handOverLoan,
+  rejectLoan,
+  returnLoan,
+} from '../../services/loan'
 import type { Loan } from '../../types/loan'
 import { formatDateTime, getOverdueDuration } from '../../utils/date'
 import { getErrorMessage } from '../../utils/error'
@@ -33,6 +41,7 @@ import { compressImage, formatFileSize } from '../../utils/image'
 interface LoanDetailDialogProps {
   loanId: string
   isAdmin: boolean
+  isUser: boolean
   onClose: () => void
   onChanged: () => void
   onNotify: (message: string, variant: 'success' | 'error') => void
@@ -119,6 +128,7 @@ function Timeline({ items }: { items: TimelineItem[] }) {
 export function LoanDetailDialog({
   loanId,
   isAdmin,
+  isUser,
   onClose,
   onChanged,
   onNotify,
@@ -141,6 +151,8 @@ export function LoanDetailDialog({
   const [isApproving, setIsApproving] = useState(false)
   const [isRejecting, setIsRejecting] = useState(false)
   const [isHandingOver, setIsHandingOver] = useState(false)
+  const [isCancelOpen, setIsCancelOpen] = useState(false)
+  const [isCancelling, setIsCancelling] = useState(false)
 
   const loadLoan = useCallback(async (): Promise<void> => {
     setIsLoading(true)
@@ -257,6 +269,26 @@ export function LoanDetailDialog({
     }
   }
 
+  async function handleCancel(): Promise<void> {
+    if (!loan) return
+    setIsCancelling(true)
+
+    try {
+      const response = await cancelLoan(loan.id)
+      onNotify(
+        `Pengajuan ${response.data.code} dibatalkan dengan status ${response.data.status}.`,
+        'success',
+      )
+      setIsCancelOpen(false)
+      onChanged()
+      await loadLoan()
+    } catch (actionError) {
+      onNotify(getErrorMessage(actionError), 'error')
+    } finally {
+      setIsCancelling(false)
+    }
+  }
+
   function closeReturnMode(): void {
     if (isReturning || isCompressingReturnPhoto) return
     setIsReturnMode(false)
@@ -357,6 +389,7 @@ export function LoanDetailDialog({
     isAdmin &&
     (loan?.status === LOAN_STATUSES.BORROWED ||
       loan?.status === LOAN_STATUSES.OVERDUE)
+  const canCancel = isUser && loan?.status === LOAN_STATUSES.PENDING
 
   /* ---------- Data turunan untuk tampilan ---------- */
 
@@ -480,6 +513,15 @@ export function LoanDetailDialog({
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               Konfirmasi pengembalian
+            </Button>
+          ) : canCancel ? (
+            <Button
+              variant="secondary"
+              className="border-red-300 text-red-700 hover:border-red-400 hover:bg-red-50"
+              onClick={() => setIsCancelOpen(true)}
+            >
+              <Ban className="h-4 w-4" aria-hidden="true" />
+              Batalkan pengajuan
             </Button>
           ) : undefined
         }
@@ -858,6 +900,32 @@ export function LoanDetailDialog({
               </p>
               <p className="text-gray-600">
                 {returnPhotos.length} foto kondisi barang akan dikirim.
+              </p>
+            </div>
+          ) : null
+        }
+      />
+
+      <ConfirmDialog
+        open={isCancelOpen}
+        title="Batalkan pengajuan peminjaman?"
+        confirmLabel="Ya, batalkan"
+        variant="danger"
+        loading={isCancelling}
+        onConfirm={() => void handleCancel()}
+        onCancel={() => {
+          if (!isCancelling) setIsCancelOpen(false)
+        }}
+        message={
+          loan ? (
+            <div className="space-y-1.5">
+              <p>
+                Pengajuan{' '}
+                <span className="font-mono font-medium">{loan.code}</span> akan
+                dibatalkan dan statusnya berubah menjadi Dibatalkan.
+              </p>
+              <p className="text-gray-600">
+                {loan.itemName} ({loan.unitCode})
               </p>
             </div>
           ) : null
