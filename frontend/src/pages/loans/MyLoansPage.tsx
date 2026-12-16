@@ -1,12 +1,5 @@
-import { ClipboardList } from 'lucide-react'
-import { PlaceholderPage } from '../../components/common/PlaceholderPage'
+import { LoansPage } from './LoansPage'
 
 export function MyLoansPage() {
-  return (
-    <PlaceholderPage
-      title="Peminjaman Saya"
-      description="Pengajuan dan riwayat peminjaman Anda."
-      icon={ClipboardList}
-    />
-  )
+  return <LoansPage scope="mine" />
 }

@@ -111,7 +111,13 @@ function LoanPeriod({ loan }: { loan: Loan }) {
   )
 }
 
-function EmptyState({ hasActiveFilter }: { hasActiveFilter: boolean }) {
+function EmptyState({
+  hasActiveFilter,
+  isMine,
+}: {
+  hasActiveFilter: boolean
+  isMine: boolean
+}) {
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
       <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gray-100">
@@ -120,12 +126,16 @@ function EmptyState({ hasActiveFilter }: { hasActiveFilter: boolean }) {
       <p className="text-sm font-medium text-gray-900">
         {hasActiveFilter
           ? 'Tidak ada peminjaman yang cocok'
-          : 'Belum ada peminjaman'}
+          : isMine
+            ? 'Belum ada pengajuan peminjaman'
+            : 'Belum ada peminjaman'}
       </p>
       <p className="max-w-xs text-sm text-gray-500">
         {hasActiveFilter
           ? 'Coba ubah kata kunci atau rentang tanggal.'
-          : 'Peminjaman yang dibuat akan muncul di sini.'}
+          : isMine
+            ? 'Pengajuan yang Anda buat akan muncul di sini.'
+            : 'Peminjaman yang dibuat akan muncul di sini.'}
       </p>
     </div>
   )
@@ -201,9 +211,16 @@ function LoanCard({
   )
 }
 
-export function LoansPage() {
+type LoansPageScope = 'management' | 'mine'
+
+interface LoansPageProps {
+  scope?: LoansPageScope
+}
+
+export function LoansPage({ scope = 'management' }: LoansPageProps) {
   const { user } = useAuth()
   const isAdmin = user?.role === ROLES.ADMIN
+  const isMine = scope === 'mine' || user?.role === ROLES.USER
 
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
@@ -298,19 +315,23 @@ export function LoansPage() {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-gray-900">
-            Peminjaman
+            {isMine ? 'Peminjaman Saya' : 'Peminjaman'}
           </h1>
           <p className="mt-0.5 text-sm text-gray-500">
-            Daftar peminjaman barang beserta statusnya.
+            {isMine
+              ? 'Daftar pengajuan dan riwayat peminjaman Anda.'
+              : 'Daftar peminjaman barang beserta statusnya.'}
           </p>
         </div>
-        <Button
-          onClick={() => setIsCreateOpen(true)}
-          className="w-full sm:w-auto"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Tambah peminjaman
-        </Button>
+        {!isMine ? (
+          <Button
+            onClick={() => setIsCreateOpen(true)}
+            className="w-full sm:w-auto"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Tambah peminjaman
+          </Button>
+        ) : null}
       </header>
 
       {/* Pencarian + filter tanggal */}
@@ -329,7 +350,11 @@ export function LoansPage() {
               type="search"
               value={search}
               onChange={(event) => handleSearchChange(event.target.value)}
-              placeholder="Cari kode, username, atau nama barang"
+              placeholder={
+                isMine
+                  ? 'Cari kode atau nama barang'
+                  : 'Cari kode, username, atau nama barang'
+              }
               aria-label="Cari peminjaman"
               className={`${inputBase} border-gray-300 py-2 pr-3 pl-9 focus:border-blue-500 focus:ring-blue-500/30`}
             />
@@ -421,7 +446,7 @@ export function LoansPage() {
       <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
         <div className="flex items-center justify-between gap-2 border-b border-gray-200 px-4 py-3">
           <h2 className="text-sm font-semibold text-gray-900">
-            Daftar peminjaman
+            {isMine ? 'Daftar peminjaman saya' : 'Daftar peminjaman'}
           </h2>
           {pagination ? (
             <Badge variant="blue">{pagination.total} peminjaman</Badge>
@@ -475,7 +500,10 @@ export function LoansPage() {
                   ) : loans.length === 0 ? (
                     <tr>
                       <td colSpan={TABLE_COLUMNS}>
-                        <EmptyState hasActiveFilter={hasActiveFilter} />
+                        <EmptyState
+                          hasActiveFilter={hasActiveFilter}
+                          isMine={isMine}
+                        />
                       </td>
                     </tr>
                   ) : (
@@ -543,7 +571,7 @@ export function LoansPage() {
             </div>
 
             {/* Kartu (mobile) */}
-            <ul className="md:hidden">
+            <ul className="space-y-[5px] md:hidden">
               {isLoading ? (
                 Array.from({ length: 3 }).map((_, index) => (
                   <li
@@ -560,7 +588,10 @@ export function LoansPage() {
                 ))
               ) : loans.length === 0 ? (
                 <li>
-                  <EmptyState hasActiveFilter={hasActiveFilter} />
+                  <EmptyState
+                    hasActiveFilter={hasActiveFilter}
+                    isMine={isMine}
+                  />
                 </li>
               ) : (
                 loans.map((loan) => (
@@ -606,7 +637,7 @@ export function LoansPage() {
         />
       ) : null}
 
-      {isCreateOpen ? (
+      {!isMine && isCreateOpen ? (
         <CreateLoanDialog
           open
           onClose={() => setIsCreateOpen(false)}
