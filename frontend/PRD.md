@@ -71,7 +71,7 @@
 - Lihat data pengguna
 - Activate dan Un activate pengguna
 
-### FR-3: Kelola Inventaris *(Super Admin; Admin hanya lihat dan export)*
+### FR-3: Kelola Inventaris *(Super Admin; Admin hanya lihat dan export; User lihat barang)*
 - Tambah department.
 - Tambah lokasi (wajib terhubung ke satu department).
 - Tambah barang.

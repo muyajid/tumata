@@ -27,6 +27,16 @@ export function getOverdueDuration(returnDate: string): string {
   return 'Terlambat kurang dari 1 jam'
 }
 
+export function isPastDateTime(value: string): boolean {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return false
+
+  const now = new Date()
+  now.setSeconds(0, 0)
+
+  return date.getTime() < now.getTime()
+}
+
 export function dateTimeLocalToIso(value: string): string | null {
   if (!value) return null
 

@@ -2,7 +2,6 @@ import {
   ArrowLeftRight,
   LayoutDashboard,
   Package,
-  PackageSearch,
   ShieldAlert,
   Users,
 } from 'lucide-react'
@@ -80,21 +79,20 @@ export const MENU_BY_ROLE: Record<Role, MenuItem[]> = {
     },
   ],
   [ROLES.USER]: [
-    { label: 'Dashboard', icon: LayoutDashboard, path: ROUTES.DASHBOARD },
     {
-      label: 'Daftar Barang',
-      icon: PackageSearch,
-      path: ROUTES.CATALOG,
+      label: 'Dashboard',
+      icon: LayoutDashboard,
+      path: ROUTES.DASHBOARD,
       description: 'Lihat barang yang tersedia untuk dipinjam.',
     },
     {
-      label: 'Peminjaman Saya',
+      label: 'Peminjaman',
       icon: ArrowLeftRight,
       path: ROUTES.MY_LOANS,
-      description: 'Ajukan, batalkan, atau reschedule peminjaman.',
+      description: 'Ajukan dan pantau peminjaman Anda.',
     },
     {
-      label: 'Laporan Kerusakan Saya',
+      label: 'Laporan',
       icon: ShieldAlert,
       path: ROUTES.MY_DAMAGE_REPORTS,
       description: 'Laporkan kerusakan barang yang Anda pinjam.',

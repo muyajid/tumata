@@ -36,7 +36,8 @@ export interface Loan {
 
 export interface CreateLoanPayload {
   unitId: string
-  userId: string
+  // User tidak mengirim userId; backend mengambilnya dari access token.
+  userId?: string
   purpose: string
   borrowedDate: string
   returnDate: string

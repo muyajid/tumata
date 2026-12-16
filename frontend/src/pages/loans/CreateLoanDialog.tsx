@@ -19,7 +19,12 @@ import { createLoan } from '../../services/loan'
 import type { Item } from '../../types/item'
 import type { AvailableUnit } from '../../types/loan'
 import type { User } from '../../types/user'
-import { dateTimeLocalToIso, formatDateTime, toDateTimeLocalValue } from '../../utils/date'
+import {
+  dateTimeLocalToIso,
+  formatDateTime,
+  isPastDateTime,
+  toDateTimeLocalValue,
+} from '../../utils/date'
 import { getErrorMessage } from '../../utils/error'
 
 interface CreateLoanDialogProps {
@@ -56,13 +61,6 @@ function userMeta(user: User): string {
 
 function itemMeta(item: Item): string {
   return `${item.code} · ${item.department.name} · ${item.location.name}`
-}
-
-function isPastDateTime(iso: string): boolean {
-  const now = new Date()
-  now.setSeconds(0, 0)
-
-  return new Date(iso).getTime() < now.getTime()
 }
 
 /* ---------- Bagian kecil yang dipakai ulang ---------- */

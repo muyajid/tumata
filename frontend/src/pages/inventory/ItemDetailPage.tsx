@@ -3,26 +3,18 @@ import { ArrowLeft, Camera, Package, PackageX, Pencil } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { Alert } from '../../components/common/Alert'
 import { Badge } from '../../components/common/Badge'
-import type { BadgeVariant } from '../../components/common/Badge'
 import { Button } from '../../components/common/Button'
 import { ImagePreviewModal } from '../../components/common/ImagePreviewModal'
 import { Toast } from '../../components/common/Toast'
 import type { ToastVariant } from '../../components/common/Toast'
 import { ROLES } from '../../constant/role'
-import { UNIT_STATUSES } from '../../constant/unit-status'
-import type { UnitStatus } from '../../constant/unit-status'
+import { UNIT_STATUS_BADGE } from '../../constant/unit-status'
 import { ROUTES } from '../../constant/routes'
 import { useAuth } from '../../hooks/useAuth'
 import { useItem } from '../../hooks/useItem'
 import type { ItemUnit } from '../../types/item'
 import { EditItemDialog } from './EditItemDialog'
 import { UpdateUnitPhotoDialog } from './UpdateUnitPhotoDialog'
-
-const unitStatusVariant: Record<UnitStatus, BadgeVariant> = {
-  [UNIT_STATUSES.AVAILABLE]: 'green',
-  [UNIT_STATUSES.DAMAGED]: 'red',
-  [UNIT_STATUSES.IN_MAINTENANCE]: 'amber',
-}
 
 interface InfoFieldProps {
   label: string
@@ -253,7 +245,7 @@ export function ItemDetailPage() {
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex flex-wrap items-center gap-1">
-                            <Badge variant={unitStatusVariant[unit.status]}>
+                            <Badge variant={UNIT_STATUS_BADGE[unit.status]}>
                               {unit.status}
                             </Badge>
                             {unit.isArchived ? (

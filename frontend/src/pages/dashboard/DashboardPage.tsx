@@ -1,11 +1,18 @@
 import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { MENU_BY_ROLE } from '../../constant/menu'
+import { ROLES } from '../../constant/role'
 import { ROUTES } from '../../constant/routes'
 import { useAuth } from '../../hooks/useAuth'
+import { UserDashboard } from './UserDashboard'
 
 export function DashboardPage() {
   const { user } = useAuth()
+
+  if (user?.role === ROLES.USER) {
+    return <UserDashboard />
+  }
+
   const menuItems = user
     ? MENU_BY_ROLE[user.role].filter((item) => item.path !== ROUTES.DASHBOARD)
     : []
