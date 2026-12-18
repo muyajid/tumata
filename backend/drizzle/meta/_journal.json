@@ -106,6 +106,13 @@
       "when": 1796344350589,
       "tag": "0014_sloppy_dagger",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797557799936,
+      "tag": "0015_hot_jack_murdock",
+      "breakpoints": true
     }
   ]
 }

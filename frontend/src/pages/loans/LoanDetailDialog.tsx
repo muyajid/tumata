@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { ChangeEvent } from 'react'
-import type { ReactNode } from 'react'
+import { useCallback, useEffect, useState } from "react";
+import type { ChangeEvent } from "react";
+import type { ReactNode } from "react";
 import {
   AlertTriangle,
   Ban,
@@ -15,16 +15,16 @@ import {
   RotateCcw,
   Trash2,
   X,
-} from 'lucide-react'
-import { Alert } from '../../components/common/Alert'
-import { Badge } from '../../components/common/Badge'
-import { Button } from '../../components/common/Button'
-import { ConfirmDialog } from '../../components/common/ConfirmDialog'
-import { Loader } from '../../components/common/Loader'
-import { Modal } from '../../components/common/Modal'
-import { Textarea } from '../../components/common/Textarea'
-import { LOAN_REJECTION_REASON_OPTIONS } from '../../constant/loan-rejection-reason'
-import { LOAN_STATUSES, LOAN_STATUS_BADGE } from '../../constant/loan-status'
+} from "lucide-react";
+import { Alert } from "../../components/common/Alert";
+import { Badge } from "../../components/common/Badge";
+import { Button } from "../../components/common/Button";
+import { ConfirmDialog } from "../../components/common/ConfirmDialog";
+import { Loader } from "../../components/common/Loader";
+import { Modal } from "../../components/common/Modal";
+import { Textarea } from "../../components/common/Textarea";
+import { LOAN_REJECTION_REASON_OPTIONS } from "../../constant/loan-rejection-reason";
+import { LOAN_STATUSES, LOAN_STATUS_BADGE } from "../../constant/loan-status";
 import {
   approveLoan,
   cancelLoan,
@@ -32,76 +32,70 @@ import {
   handOverLoan,
   rejectLoan,
   returnLoan,
-} from '../../services/loan'
-import type { Loan } from '../../types/loan'
-import { formatDateTime, getOverdueDuration } from '../../utils/date'
-import { getErrorMessage } from '../../utils/error'
-import { compressImage, formatFileSize } from '../../utils/image'
+} from "../../services/loan";
+import type { Loan } from "../../types/loan";
+import { formatDateTime, getOverdueDuration } from "../../utils/date";
+import { getErrorMessage } from "../../utils/error";
+import { compressImage, formatFileSize } from "../../utils/image";
 
 interface LoanDetailDialogProps {
-  loanId: string
-  isAdmin: boolean
-  isUser: boolean
-  onClose: () => void
-  onChanged: () => void
-  onNotify: (message: string, variant: 'success' | 'error') => void
+  loanId: string;
+  isAdmin: boolean;
+  isUser: boolean;
+  onClose: () => void;
+  onChanged: () => void;
+  onNotify: (message: string, variant: "success" | "error") => void;
 }
 
 /* ---------- Bagian kecil untuk layout ---------- */
 
-function Section({
-  title,
-  children,
-}: {
-  title: string
-  children: ReactNode
-}) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
       <h4 className="mb-2 text-sm font-semibold text-gray-900">{title}</h4>
       {children}
     </section>
-  )
+  );
 }
 
 function ContactRow({
   icon,
   children,
 }: {
-  icon: ReactNode
-  children: ReactNode
+  icon: ReactNode;
+  children: ReactNode;
 }) {
   return (
     <div className="flex min-w-0 items-center gap-2 text-sm text-gray-600">
       <span className="shrink-0 text-gray-400">{icon}</span>
       <span className="truncate">{children}</span>
     </div>
-  )
+  );
 }
 
 interface TimelineItem {
-  label: string
-  value: string
-  tone: 'default' | 'danger' | 'success'
+  label: string;
+  value: string;
+  tone: "default" | "danger" | "success";
 }
 
 interface ReturnPhoto {
-  file: File
-  previewUrl: string
-  originalSize: number
+  file: File;
+  previewUrl: string;
+  originalSize: number;
 }
 
 function Timeline({ items }: { items: TimelineItem[] }) {
   const dotTone = {
-    default: 'border-blue-500 bg-white',
-    danger: 'border-red-500 bg-red-500',
-    success: 'border-green-600 bg-green-600',
-  } as const
+    default: "border-blue-500 bg-white",
+    danger: "border-red-500 bg-red-500",
+    success: "border-green-600 bg-green-600",
+  } as const;
 
   return (
     <ol className="rounded-lg border border-gray-200 bg-white px-4 py-3">
       {items.map((item, index) => {
-        const isLast = index === items.length - 1
+        const isLast = index === items.length - 1;
         return (
           <li key={item.label} className="relative flex gap-3 pb-4 last:pb-0">
             {!isLast ? (
@@ -119,10 +113,10 @@ function Timeline({ items }: { items: TimelineItem[] }) {
               <p className="text-sm font-medium text-gray-900">{item.value}</p>
             </div>
           </li>
-        )
+        );
       })}
     </ol>
-  )
+  );
 }
 
 export function LoanDetailDialog({
@@ -133,191 +127,193 @@ export function LoanDetailDialog({
   onChanged,
   onNotify,
 }: LoanDetailDialogProps) {
-  const [loan, setLoan] = useState<Loan | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [isApproveOpen, setIsApproveOpen] = useState(false)
-  const [isRejectOpen, setIsRejectOpen] = useState(false)
-  const [isHandOverOpen, setIsHandOverOpen] = useState(false)
-  const [isReturnMode, setIsReturnMode] = useState(false)
-  const [isReturnConfirmOpen, setIsReturnConfirmOpen] = useState(false)
-  const [returnPhotos, setReturnPhotos] = useState<ReturnPhoto[]>([])
-  const [returnError, setReturnError] = useState('')
-  const [isCompressingReturnPhoto, setIsCompressingReturnPhoto] = useState(false)
-  const [isReturning, setIsReturning] = useState(false)
-  const [returnProgress, setReturnProgress] = useState(0)
-  const [rejectionReason, setRejectionReason] = useState('')
-  const [rejectionReasonError, setRejectionReasonError] = useState('')
-  const [isApproving, setIsApproving] = useState(false)
-  const [isRejecting, setIsRejecting] = useState(false)
-  const [isHandingOver, setIsHandingOver] = useState(false)
-  const [isCancelOpen, setIsCancelOpen] = useState(false)
-  const [isCancelling, setIsCancelling] = useState(false)
+  const [loan, setLoan] = useState<Loan | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [isApproveOpen, setIsApproveOpen] = useState(false);
+  const [isRejectOpen, setIsRejectOpen] = useState(false);
+  const [isHandOverOpen, setIsHandOverOpen] = useState(false);
+  const [isReturnMode, setIsReturnMode] = useState(false);
+  const [isReturnConfirmOpen, setIsReturnConfirmOpen] = useState(false);
+  const [returnPhotos, setReturnPhotos] = useState<ReturnPhoto[]>([]);
+  const [returnNote, setReturnNote] = useState("");
+  const [returnError, setReturnError] = useState("");
+  const [isCompressingReturnPhoto, setIsCompressingReturnPhoto] =
+    useState(false);
+  const [isReturning, setIsReturning] = useState(false);
+  const [returnProgress, setReturnProgress] = useState(0);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [rejectionReasonError, setRejectionReasonError] = useState("");
+  const [isApproving, setIsApproving] = useState(false);
+  const [isRejecting, setIsRejecting] = useState(false);
+  const [isHandingOver, setIsHandingOver] = useState(false);
+  const [isCancelOpen, setIsCancelOpen] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
 
   const loadLoan = useCallback(async (): Promise<void> => {
-    setIsLoading(true)
-    setError('')
+    setIsLoading(true);
+    setError("");
 
     try {
-      const response = await getLoan(loanId)
-      setLoan(response.data)
+      const response = await getLoan(loanId);
+      setLoan(response.data);
     } catch (loadError) {
-      setError(getErrorMessage(loadError))
+      setError(getErrorMessage(loadError));
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }, [loanId])
+  }, [loanId]);
 
   useEffect(() => {
-    let active = true
+    let active = true;
 
     void getLoan(loanId)
       .then((response) => {
-        if (active) setLoan(response.data)
+        if (active) setLoan(response.data);
       })
       .catch((loadError) => {
-        if (active) setError(getErrorMessage(loadError))
+        if (active) setError(getErrorMessage(loadError));
       })
       .finally(() => {
-        if (active) setIsLoading(false)
-      })
+        if (active) setIsLoading(false);
+      });
 
     return () => {
-      active = false
-    }
-  }, [loanId])
+      active = false;
+    };
+  }, [loanId]);
 
   useEffect(() => {
     return () => {
-      returnPhotos.forEach((photo) => URL.revokeObjectURL(photo.previewUrl))
-    }
-  }, [returnPhotos])
+      returnPhotos.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
+    };
+  }, [returnPhotos]);
 
   function closeRejectDialog(): void {
-    if (isRejecting) return
-    setIsRejectOpen(false)
-    setRejectionReason('')
-    setRejectionReasonError('')
+    if (isRejecting) return;
+    setIsRejectOpen(false);
+    setRejectionReason("");
+    setRejectionReasonError("");
   }
 
   async function handleApprove(): Promise<void> {
-    if (!loan) return
-    setIsApproving(true)
+    if (!loan) return;
+    setIsApproving(true);
 
     try {
-      const response = await approveLoan(loan.id)
+      const response = await approveLoan(loan.id);
       onNotify(
         `Pengajuan ${response.data.code} diterima dengan status ${response.data.status}.`,
-        'success',
-      )
-      setIsApproveOpen(false)
-      onChanged()
-      await loadLoan()
+        "success",
+      );
+      setIsApproveOpen(false);
+      onChanged();
+      await loadLoan();
     } catch (actionError) {
-      onNotify(getErrorMessage(actionError), 'error')
+      onNotify(getErrorMessage(actionError), "error");
     } finally {
-      setIsApproving(false)
+      setIsApproving(false);
     }
   }
 
   async function handleReject(): Promise<void> {
-    if (!loan) return
+    if (!loan) return;
 
-    const reason = rejectionReason.trim()
+    const reason = rejectionReason.trim();
     if (!reason) {
-      setRejectionReasonError('Alasan penolakan wajib diisi.')
-      return
+      setRejectionReasonError("Alasan penolakan wajib diisi.");
+      return;
     }
 
-    setRejectionReasonError('')
-    setIsRejecting(true)
+    setRejectionReasonError("");
+    setIsRejecting(true);
 
     try {
-      const response = await rejectLoan(loan.id, reason)
+      const response = await rejectLoan(loan.id, reason);
       onNotify(
         `Pengajuan ${response.data.code} ditolak dengan status ${response.data.status}.`,
-        'success',
-      )
-      setIsRejectOpen(false)
-      setRejectionReason('')
-      onChanged()
-      await loadLoan()
+        "success",
+      );
+      setIsRejectOpen(false);
+      setRejectionReason("");
+      onChanged();
+      await loadLoan();
     } catch (actionError) {
-      onNotify(getErrorMessage(actionError), 'error')
+      onNotify(getErrorMessage(actionError), "error");
     } finally {
-      setIsRejecting(false)
+      setIsRejecting(false);
     }
   }
 
   async function handleHandOver(): Promise<void> {
-    if (!loan) return
-    setIsHandingOver(true)
+    if (!loan) return;
+    setIsHandingOver(true);
 
     try {
-      const response = await handOverLoan(loan.id)
+      const response = await handOverLoan(loan.id);
       onNotify(
         `Peminjaman ${response.data.code} diserahkan dengan status ${response.data.status}.`,
-        'success',
-      )
-      setIsHandOverOpen(false)
-      onChanged()
-      await loadLoan()
+        "success",
+      );
+      setIsHandOverOpen(false);
+      onChanged();
+      await loadLoan();
     } catch (actionError) {
-      onNotify(getErrorMessage(actionError), 'error')
+      onNotify(getErrorMessage(actionError), "error");
     } finally {
-      setIsHandingOver(false)
+      setIsHandingOver(false);
     }
   }
 
   async function handleCancel(): Promise<void> {
-    if (!loan) return
-    setIsCancelling(true)
+    if (!loan) return;
+    setIsCancelling(true);
 
     try {
-      const response = await cancelLoan(loan.id)
+      const response = await cancelLoan(loan.id);
       onNotify(
         `Pengajuan ${response.data.code} dibatalkan dengan status ${response.data.status}.`,
-        'success',
-      )
-      setIsCancelOpen(false)
-      onChanged()
-      await loadLoan()
+        "success",
+      );
+      setIsCancelOpen(false);
+      onChanged();
+      await loadLoan();
     } catch (actionError) {
-      onNotify(getErrorMessage(actionError), 'error')
+      onNotify(getErrorMessage(actionError), "error");
     } finally {
-      setIsCancelling(false)
+      setIsCancelling(false);
     }
   }
 
   function closeReturnMode(): void {
-    if (isReturning || isCompressingReturnPhoto) return
-    setIsReturnMode(false)
-    setIsReturnConfirmOpen(false)
-    setReturnError('')
+    if (isReturning || isCompressingReturnPhoto) return;
+    setIsReturnMode(false);
+    setIsReturnConfirmOpen(false);
+    setReturnError("");
   }
 
   async function handleReturnPhotoChange(
     event: ChangeEvent<HTMLInputElement>,
   ): Promise<void> {
-    const selected = event.target.files?.[0] ?? null
-    event.target.value = ''
+    const selected = event.target.files?.[0] ?? null;
+    event.target.value = "";
 
-    setReturnError('')
-    if (!selected) return
+    setReturnError("");
+    if (!selected) return;
 
     if (returnPhotos.length >= 3) {
-      setReturnError('Foto kondisi barang maksimal 3.')
-      return
+      setReturnError("Foto kondisi barang maksimal 3.");
+      return;
     }
 
-    if (!selected.type.startsWith('image/')) {
-      setReturnError('File harus berupa gambar (JPG/PNG).')
-      return
+    if (!selected.type.startsWith("image/")) {
+      setReturnError("File harus berupa gambar (JPG/PNG).");
+      return;
     }
 
-    setIsCompressingReturnPhoto(true)
+    setIsCompressingReturnPhoto(true);
     try {
-      const compressed = await compressImage(selected)
+      const compressed = await compressImage(selected);
       setReturnPhotos((current) => [
         ...current,
         {
@@ -325,121 +321,121 @@ export function LoanDetailDialog({
           previewUrl: URL.createObjectURL(compressed),
           originalSize: selected.size,
         },
-      ])
+      ]);
     } catch (photoError) {
       setReturnError(
         photoError instanceof Error
           ? photoError.message
-          : 'Gagal mengompres foto.',
-      )
+          : "Gagal mengompres foto.",
+      );
     } finally {
-      setIsCompressingReturnPhoto(false)
+      setIsCompressingReturnPhoto(false);
     }
   }
 
   function removeReturnPhoto(index: number): void {
     setReturnPhotos((current) => {
-      const removed = current[index]
-      if (removed) URL.revokeObjectURL(removed.previewUrl)
-      return current.filter((_, photoIndex) => photoIndex !== index)
-    })
+      const removed = current[index];
+      if (removed) URL.revokeObjectURL(removed.previewUrl);
+      return current.filter((_, photoIndex) => photoIndex !== index);
+    });
   }
 
   async function handleReturn(): Promise<void> {
-    if (!loan) return
+    if (!loan) return;
 
     if (returnPhotos.length === 0) {
-      setReturnError('Minimal 1 foto kondisi barang wajib diunggah.')
-      setIsReturnConfirmOpen(false)
-      return
+      setReturnError("Minimal 1 foto kondisi barang wajib diunggah.");
+      setIsReturnConfirmOpen(false);
+      return;
     }
 
-    setIsReturning(true)
-    setReturnProgress(0)
-    setReturnError('')
+    setIsReturning(true);
+    setReturnProgress(0);
+    setReturnError("");
 
     try {
       const response = await returnLoan(
         loan.id,
         returnPhotos.map((photo) => photo.file),
+        returnNote,
         setReturnProgress,
-      )
+      );
       onNotify(
         `Peminjaman ${response.data.code} dikembalikan dengan status ${response.data.status}.`,
-        'success',
-      )
-      setIsReturnConfirmOpen(false)
-      setIsReturnMode(false)
-      setReturnPhotos([])
-      onChanged()
-      await loadLoan()
+        "success",
+      );
+      setIsReturnConfirmOpen(false);
+      setIsReturnMode(false);
+      setReturnPhotos([]);
+      setReturnNote("");
+      onChanged();
+      await loadLoan();
     } catch (actionError) {
-      setReturnError(getErrorMessage(actionError))
-      setIsReturnConfirmOpen(false)
+      setReturnError(getErrorMessage(actionError));
+      setIsReturnConfirmOpen(false);
     } finally {
-      setIsReturning(false)
+      setIsReturning(false);
     }
   }
 
-  const canApproveOrReject =
-    isAdmin && loan?.status === LOAN_STATUSES.PENDING
-  const canHandOver =
-    isAdmin && loan?.status === LOAN_STATUSES.APPROVED
+  const canApproveOrReject = isAdmin && loan?.status === LOAN_STATUSES.PENDING;
+  const canHandOver = isAdmin && loan?.status === LOAN_STATUSES.APPROVED;
   const canReturn =
     isAdmin &&
     (loan?.status === LOAN_STATUSES.BORROWED ||
-      loan?.status === LOAN_STATUSES.OVERDUE)
-  const canCancel = isUser && loan?.status === LOAN_STATUSES.PENDING
+      loan?.status === LOAN_STATUSES.OVERDUE);
+  const canCancel = isUser && loan?.status === LOAN_STATUSES.PENDING;
 
   /* ---------- Data turunan untuk tampilan ---------- */
 
-  const isOverdue = loan?.status === LOAN_STATUSES.OVERDUE
+  const isOverdue = loan?.status === LOAN_STATUSES.OVERDUE;
 
   const timelineItems: TimelineItem[] = loan
     ? [
         {
-          label: 'Mulai dipinjam',
+          label: "Mulai dipinjam",
           value: formatDateTime(loan.borrowedDate),
-          tone: 'default',
+          tone: "default",
         },
         {
-          label: 'Batas pengembalian',
+          label: "Batas pengembalian",
           value: formatDateTime(loan.returnDate),
-          tone: isOverdue ? 'danger' : 'default',
+          tone: isOverdue ? "danger" : "default",
         },
         ...(loan.actualReturnDate
           ? [
               {
-                label: 'Dikembalikan pada',
+                label: "Dikembalikan pada",
                 value: formatDateTime(loan.actualReturnDate),
-                tone: 'success' as const,
+                tone: "success" as const,
               },
             ]
           : []),
       ]
-    : []
+    : [];
 
   const processHistory = loan
     ? [
         {
-          label: 'Ditinjau oleh',
+          label: "Ditinjau oleh",
           person: loan.reviewedBy,
           at: loan.reviewedAt,
         },
         {
-          label: 'Diserahkan oleh',
+          label: "Diserahkan oleh",
           person: loan.handedOverBy,
           at: loan.handedOverAt,
         },
         {
-          label: 'Pengembalian diperiksa oleh',
+          label: "Pengembalian diperiksa oleh",
           person: loan.returnCheckedBy,
           at: loan.returnCheckedAt,
         },
       ].filter((entry) => entry.person)
-    : []
+    : [];
 
-  const returnImages = loan?.returnImages ?? []
+  const returnImages = loan?.returnImages ?? [];
 
   return (
     <>
@@ -447,10 +443,10 @@ export function LoanDetailDialog({
         open
         title={
           isReturnMode
-            ? 'Konfirmasi pengembalian'
+            ? "Konfirmasi pengembalian"
             : loan
               ? `Detail ${loan.code}`
-              : 'Detail peminjaman'
+              : "Detail peminjaman"
         }
         onClose={isReturnMode ? closeReturnMode : onClose}
         closeDisabled={isReturning || isCompressingReturnPhoto}
@@ -529,15 +525,13 @@ export function LoanDetailDialog({
         {isReturnMode ? (
           <div className="space-y-4">
             <div className="rounded-lg bg-blue-50 px-3 py-2.5 text-sm text-gray-700">
-              Konfirmasi pengembalian{' '}
+              Konfirmasi pengembalian{" "}
               <span className="font-mono font-medium text-gray-900">
                 {loan?.code}
               </span>
             </div>
 
-            {returnError ? (
-              <Alert variant="error">{returnError}</Alert>
-            ) : null}
+            {returnError ? <Alert variant="error">{returnError}</Alert> : null}
 
             <div>
               <p className="mb-2 text-sm font-medium text-gray-700">
@@ -556,7 +550,11 @@ export function LoanDetailDialog({
                       type="file"
                       accept="image/*"
                       onChange={(event) => void handleReturnPhotoChange(event)}
-                      disabled={isCompressingReturnPhoto || isReturning || returnPhotos.length >= 3}
+                      disabled={
+                        isCompressingReturnPhoto ||
+                        isReturning ||
+                        returnPhotos.length >= 3
+                      }
                       className="sr-only"
                     />
                   </label>
@@ -569,7 +567,11 @@ export function LoanDetailDialog({
                       accept="image/*"
                       capture="environment"
                       onChange={(event) => void handleReturnPhotoChange(event)}
-                      disabled={isCompressingReturnPhoto || isReturning || returnPhotos.length >= 3}
+                      disabled={
+                        isCompressingReturnPhoto ||
+                        isReturning ||
+                        returnPhotos.length >= 3
+                      }
                       className="sr-only"
                     />
                   </label>
@@ -601,24 +603,39 @@ export function LoanDetailDialog({
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                     <p className="mt-1 truncate text-[11px] text-gray-500">
-                      {formatFileSize(photo.originalSize)} → {formatFileSize(photo.file.size)}
+                      {formatFileSize(photo.originalSize)} →{" "}
+                      {formatFileSize(photo.file.size)}
                     </p>
                   </li>
                 ))}
 
                 {returnPhotos.length < 3
-                  ? Array.from({ length: 3 - returnPhotos.length }).map((_, index) => (
-                      <li
-                        key={`empty-${index}`}
-                        className="flex aspect-square items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 text-gray-400"
-                        aria-label="Kotak foto kosong"
-                      >
-                        <ImagePlus className="h-7 w-7" aria-hidden="true" />
-                      </li>
-                    ))
+                  ? Array.from({ length: 3 - returnPhotos.length }).map(
+                      (_, index) => (
+                        <li
+                          key={`empty-${index}`}
+                          className="flex aspect-square items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 text-gray-400"
+                          aria-label="Kotak foto kosong"
+                        >
+                          <ImagePlus className="h-7 w-7" aria-hidden="true" />
+                        </li>
+                      ),
+                    )
                   : null}
               </ul>
             </div>
+
+            <Textarea
+              id="return-note"
+              label="Catatan pengembalian (opsional)"
+              value={returnNote}
+              onChange={(event) => setReturnNote(event.target.value)}
+              placeholder="Tambahkan catatan kondisi barang saat dikembalikan..."
+              maxLength={1000}
+              rows={2}
+              hint="Opsional, maksimal 1000 karakter."
+              disabled={isReturning}
+            />
 
             {isReturning ? (
               <div className="space-y-1">
@@ -679,7 +696,7 @@ export function LoanDetailDialog({
                   {loan.itemName}
                 </h3>
                 <p className="text-sm text-gray-600">
-                  Unit{' '}
+                  Unit{" "}
                   <span className="font-mono font-medium text-gray-900">
                     {loan.unitCode}
                   </span>
@@ -820,13 +837,20 @@ export function LoanDetailDialog({
                         <img
                           src={url}
                           alt={`Foto pengembalian ${index + 1}`}
-                          className="aspect-square w-full bg-gray-50 object-cover transition-opacity duration-150 hover:opacity-90"
+                          className="aspect-square w-full bg-gray-50 object-cover transition-opacity duration-150 hover:opacity-25"
                         />
                       </a>
                     </li>
                   ))}
                 </ul>
               </Section>
+            ) : null}
+
+            {loan.returnNote ? (
+              <p className="rounded-lg bg-gray-50 px-3.5 py-3 text-sm leading-relaxed break-words whitespace-pre-line text-gray-700">
+                <span className="font-medium text-gray-900">Catatan:</span>{" "}
+                {loan.returnNote}
+              </p>
             ) : null}
           </div>
         ) : null}
@@ -839,14 +863,15 @@ export function LoanDetailDialog({
         loading={isApproving}
         onConfirm={() => void handleApprove()}
         onCancel={() => {
-          if (!isApproving) setIsApproveOpen(false)
+          if (!isApproving) setIsApproveOpen(false);
         }}
         message={
           loan ? (
             <div className="space-y-1.5">
               <p>
-                Pengajuan <span className="font-mono font-medium">{loan.code}</span>{' '}
-                akan disetujui.
+                Pengajuan{" "}
+                <span className="font-mono font-medium">{loan.code}</span> akan
+                disetujui.
               </p>
               <p className="text-gray-600">
                 {loan.user.username} · {loan.itemName} ({loan.unitCode})
@@ -863,15 +888,15 @@ export function LoanDetailDialog({
         loading={isHandingOver}
         onConfirm={() => void handleHandOver()}
         onCancel={() => {
-          if (!isHandingOver) setIsHandOverOpen(false)
+          if (!isHandingOver) setIsHandOverOpen(false);
         }}
         message={
           loan ? (
             <div className="space-y-1.5">
               <p>
-                Peminjaman{' '}
-                <span className="font-mono font-medium">{loan.code}</span>{' '}
-                akan diserahkan kepada {loan.user.username}.
+                Peminjaman{" "}
+                <span className="font-mono font-medium">{loan.code}</span> akan
+                diserahkan kepada {loan.user.username}.
               </p>
               <p className="text-gray-600">
                 {loan.itemName} ({loan.unitCode})
@@ -888,15 +913,15 @@ export function LoanDetailDialog({
         loading={isReturning}
         onConfirm={() => void handleReturn()}
         onCancel={() => {
-          if (!isReturning) setIsReturnConfirmOpen(false)
+          if (!isReturning) setIsReturnConfirmOpen(false);
         }}
         message={
           loan ? (
             <div className="space-y-1.5">
               <p>
-                Peminjaman{' '}
-                <span className="font-mono font-medium">{loan.code}</span>{' '}
-                akan dikembalikan dan statusnya berubah menjadi Dikembalikan.
+                Peminjaman{" "}
+                <span className="font-mono font-medium">{loan.code}</span> akan
+                dikembalikan dan statusnya berubah menjadi Dikembalikan.
               </p>
               <p className="text-gray-600">
                 {returnPhotos.length} foto kondisi barang akan dikirim.
@@ -914,13 +939,13 @@ export function LoanDetailDialog({
         loading={isCancelling}
         onConfirm={() => void handleCancel()}
         onCancel={() => {
-          if (!isCancelling) setIsCancelOpen(false)
+          if (!isCancelling) setIsCancelOpen(false);
         }}
         message={
           loan ? (
             <div className="space-y-1.5">
               <p>
-                Pengajuan{' '}
+                Pengajuan{" "}
                 <span className="font-mono font-medium">{loan.code}</span> akan
                 dibatalkan dan statusnya berubah menjadi Dibatalkan.
               </p>
@@ -938,15 +963,16 @@ export function LoanDetailDialog({
         confirmLabel="Ya, tolak"
         variant="danger"
         loading={isRejecting}
-        confirmDisabled={rejectionReason.trim() === ''}
+        confirmDisabled={rejectionReason.trim() === ""}
         onConfirm={() => void handleReject()}
         onCancel={closeRejectDialog}
         message={
           loan ? (
             <div className="space-y-3">
               <p>
-                Pengajuan <span className="font-mono font-medium">{loan.code}</span>{' '}
-                oleh {loan.user.username} akan ditolak.
+                Pengajuan{" "}
+                <span className="font-mono font-medium">{loan.code}</span> oleh{" "}
+                {loan.user.username} akan ditolak.
               </p>
 
               <div>
@@ -960,13 +986,13 @@ export function LoanDetailDialog({
                       type="button"
                       disabled={isRejecting}
                       onClick={() => {
-                        setRejectionReason(option)
-                        setRejectionReasonError('')
+                        setRejectionReason(option);
+                        setRejectionReasonError("");
                       }}
                       className={`rounded-full border px-3 py-1.5 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:outline-none disabled:cursor-not-allowed ${
                         rejectionReason === option
-                          ? 'border-red-300 bg-red-50 text-red-700'
-                          : 'border-gray-300 bg-white text-gray-700 hover:border-red-300 hover:bg-red-50'
+                          ? "border-red-300 bg-red-50 text-red-700"
+                          : "border-gray-300 bg-white text-gray-700 hover:border-red-300 hover:bg-red-50"
                       }`}
                     >
                       {option}
@@ -980,8 +1006,8 @@ export function LoanDetailDialog({
                 label="Alasan penolakan"
                 value={rejectionReason}
                 onChange={(event) => {
-                  setRejectionReason(event.target.value)
-                  if (rejectionReasonError) setRejectionReasonError('')
+                  setRejectionReason(event.target.value);
+                  if (rejectionReasonError) setRejectionReasonError("");
                 }}
                 error={rejectionReasonError}
                 maxLength={255}
@@ -995,5 +1021,5 @@ export function LoanDetailDialog({
         }
       />
     </>
-  )
+  );
 }

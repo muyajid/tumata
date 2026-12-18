@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { authenticate, authorize } from "../../middlewares/auth.middleware";
-import { postLoanSchema, rejectLoanSchema } from "./loan.dto";
+import { postLoanSchema, rejectLoanSchema, returnLoanSchema } from "./loan.dto";
 import {
   loanApprove,
   loanCancel,
@@ -37,6 +37,7 @@ route.patch(
   "/return/:id",
   authorize("Admin",),
   importImage.array("images"),
+  validate(returnLoanSchema),
   loanReturn,
 );
 

@@ -133,8 +133,9 @@ export const loanReturn = asyncHandler(async (req: Request, res: Response) => {
   }
 
   const images = files.map((f) => f.buffer);
+  const { note } = req.body;
 
-  const result = await returnLoanById(id, auth, images);
+  const result = await returnLoanById(id, auth, images, note);
 
   return res.status(200).json({
     success: true,

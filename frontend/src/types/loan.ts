@@ -27,6 +27,7 @@ export interface Loan {
   handedOverAt?: string | null
   returnCheckedBy?: string | null
   returnCheckedAt?: string | null
+  returnNote?: string | null
   returnImages?: string[] | null
   status: LoanStatus
   createdAt: string

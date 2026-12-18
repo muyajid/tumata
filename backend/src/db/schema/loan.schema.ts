@@ -6,6 +6,7 @@ import {
   timestamp,
   uuid,
   varchar,
+  text,
 } from "drizzle-orm/pg-core";
 import { units } from "./inventory.schema";
 import { users } from "./user.schema";
@@ -68,6 +69,7 @@ export const loans = pgTable(
       withTimezone: true,
       mode: "date",
     }),
+    returnNote: text("returnNote"),
 
     rejectedReason: varchar("rejectedReason", { length: 255 }),
 

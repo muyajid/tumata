@@ -346,6 +346,7 @@ export const getLoanById = async (
 
           returnCheckedBy: returnCheckedByUser.username,
           returnCheckedAt: loans.returnCheckedAt,
+          returnNote: loans.returnNote,
 
           rejectedReason: loans.rejectedReason,
 
@@ -591,6 +592,7 @@ export const returnLoanById = async (
   id: string,
   auth: AuthUser,
   images: Buffer[],
+  note?: string,
 ): Promise<ReturnLoanRes> => {
   try {
     const result = await db.transaction(async (tx) => {
@@ -615,6 +617,7 @@ export const returnLoanById = async (
             actualReturnDate: new Date(),
             returnCheckedBy: auth.id,
             returnCheckedAt: new Date(),
+            returnNote: note
           })
           .where(eq(loans.id, id))
           .returning({

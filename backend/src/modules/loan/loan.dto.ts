@@ -36,7 +36,7 @@ export interface LoanRes {
     username: string;
     phone: string;
     email: string;
-    departmentName?: string | null
+    departmentName?: string | null;
   };
 
   unitCode: string;
@@ -59,6 +59,7 @@ export interface LoanRes {
 
   returnCheckedBy?: string | null;
   returnCheckedAt?: string | null;
+  returnNote?: string | null;
 
   rejectedReason?: string | null;
   returnImages?: string[] | null;
@@ -91,7 +92,7 @@ export interface LoanActionRes {
 }
 
 export interface ReturnLoanRes extends LoanActionRes {
-  images: string[]
+  images: string[];
 }
 
 export interface GetUnitAvailableReq {
@@ -133,5 +134,12 @@ export const rejectLoanSchema = Joi.object({
     "string.empty": "Alasan penolakan tidak boleh kosong",
     "string.max": "Alasan penolakan maksimal 255 karakter",
     "any.required": "Alasan penolakan wajib diisi",
+  }),
+});
+
+export const returnLoanSchema = Joi.object({
+  note: Joi.string().trim().empty("").max(1000).optional().messages({
+    "string.base": "Catatan pengembalian harus berupa teks",
+    "string.max": "Catatan pengembalian maksimal 1000 karakter",
   }),
 });

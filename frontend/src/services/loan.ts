@@ -118,10 +118,12 @@ export function handOverLoan(
 export function returnLoan(
   loanId: string,
   images: File[],
+  note = '',
   onProgress?: (percent: number) => void,
 ): Promise<ApiSuccessResponse<CreatedLoan & { images: string[] }>> {
   const formData = new FormData()
   images.forEach((image) => formData.append('images', image))
+  formData.append('note', note.trim())
 
   return apiUpload<ApiSuccessResponse<CreatedLoan & { images: string[] }>>(
     `/api/loan/return/${encodeURIComponent(loanId)}`,
