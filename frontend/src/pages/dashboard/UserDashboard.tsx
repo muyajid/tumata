@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Building2,
   ChevronRight,
@@ -26,34 +27,47 @@ import type { Item } from '../../types/item'
 import { ItemDetailDialog } from './ItemDetailDialog'
 import type { ItemDialogMode } from './ItemDetailDialog'
 
-const PAGE_LIMIT = 9
+const LOANS_PATH = '/my-loans'
+const PAGE_LIMIT = 12
 const SKELETON_COUNT = 6
-
-const GRID_CLASS = 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3'
+const GRID_CLASS = 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'
 
 function getInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean)
   if (words.length === 0) return '?'
-  if (words.length === 1) return words[0].charAt(0).toUpperCase()
-  return (words[0].charAt(0) + words[1].charAt(0)).toUpperCase()
+  return words
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join('')
 }
 
-function FilterField({
-  id,
-  label,
-  children,
-}: {
-  id: string
-  label: string
-  children: ReactNode
-}) {
+function DashboardHero({ username }: { username: string }) {
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-gray-700">
-        {label}
-      </label>
-      {children}
-    </div>
+    <header className="relative overflow-hidden rounded-2xl bg-blue-600 px-6 pt-5 pb-12 text-white sm:px-8">
+      {/* Pola rak inventaris */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.12)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.12)_1px,transparent_1px)] [mask-image:linear-gradient(to_left,black,transparent_70%)] bg-[size:32px_32px]"
+      />
+      <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Halo, {username}
+          </h1>
+          <p className="mt-1 max-w-md text-sm leading-6 text-blue-50">
+            Cari barang yang Anda butuhkan, lalu ajukan peminjaman langsung
+            dari daftar.
+          </p>
+        </div>
+        <Link
+          to={LOANS_PATH}
+          className="inline-flex min-h-10 shrink-0 items-center gap-1 self-start rounded-lg bg-white pr-3 pl-4 text-sm font-medium text-blue-700 shadow-sm hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-blue-600 focus-visible:outline-none lg:self-auto"
+        >
+          Lihat peminjaman saya
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </div>
+    </header>
   )
 }
 
@@ -67,6 +81,8 @@ function ItemCard({
   onBorrow: (item: Item) => void
 }) {
   const description = item.description?.trim()
+  const quantity = item.quantity ?? 0
+  const isOutOfStock = quantity <= 0
 
   return (
     <article className="group relative flex h-full flex-col rounded-2xl border border-gray-200 bg-white p-5 shadow-xs transition-[border-color,box-shadow] duration-150 hover:border-blue-300 hover:shadow-md motion-reduce:transition-none">
@@ -91,22 +107,19 @@ function ItemCard({
               {item.name}
             </h3>
             <p className="truncate font-mono text-xs text-gray-500">
-              {item.code}
+              {item.code} ({item.procurementYear})
             </p>
           </div>
         </div>
 
-        {/* Deskripsi: tinggi dijaga agar kartu sebaris tetap sejajar */}
-        <p
-          className={`mt-3 line-clamp-2 min-h-10 text-sm leading-5 ${
-            description ? 'text-gray-600' : 'text-gray-400'
-          }`}
-        >
-          {description || 'Tanpa deskripsi.'}
-        </p>
+        {description ? (
+          <p className="mt-3 line-clamp-2 text-sm leading-5 text-gray-600">
+            {description}
+          </p>
+        ) : null}
 
         {/* Lokasi dan department */}
-        <dl className="mt-4 space-y-2 rounded-xl bg-gray-50 px-3.5 py-3">
+        <dl className="mt-3 space-y-1.5 rounded-xl bg-gray-50 px-3.5 py-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <dt className="sr-only">Lokasi</dt>
             <MapPin
@@ -131,13 +144,15 @@ function ItemCard({
 
         {/* Ringkasan dan ajakan bertindak */}
         <div className="mt-auto flex items-center gap-2 pt-4">
-          <Badge variant="blue">{item.quantity ?? 0} unit</Badge>
-          <Badge>Tahun {item.procurementYear}</Badge>
+          <Badge variant={isOutOfStock ? undefined : 'blue'}>
+            {isOutOfStock ? 'Stok habis' : `${quantity} unit tersedia`}
+          </Badge>
           <button
             type="button"
             onClick={() => onBorrow(item)}
+            disabled={isOutOfStock}
             aria-label={`Ajukan peminjaman ${item.name}`}
-            className="pointer-events-auto relative z-10 ml-auto inline-flex min-h-10 items-center gap-0.5 rounded-md px-1 text-sm font-medium text-blue-600 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none"
+            className="pointer-events-auto relative z-10 ml-auto inline-flex min-h-10 items-center gap-0.5 rounded-lg border border-blue-200 bg-blue-50 pr-2 pl-3 text-sm font-medium text-blue-700 transition-colors duration-150 hover:bg-blue-100 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-50 disabled:text-gray-400 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none"
           >
             Pinjam
             <ChevronRight
@@ -148,6 +163,25 @@ function ItemCard({
         </div>
       </div>
     </article>
+  )
+}
+
+function FilterField({
+  id,
+  label,
+  children,
+}: {
+  id: string
+  label: string
+  children: ReactNode
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium text-gray-700">
+        {label}
+      </label>
+      {children}
+    </div>
   )
 }
 
@@ -164,14 +198,9 @@ function ItemCardSkeleton() {
           <div className="h-3 w-20 animate-pulse rounded bg-gray-100" />
         </div>
       </div>
-      <div className="mt-3 min-h-10 space-y-2">
-        <div className="h-3 w-full animate-pulse rounded bg-gray-100" />
-        <div className="h-3 w-2/3 animate-pulse rounded bg-gray-100" />
-      </div>
-      <div className="mt-4 h-[70px] animate-pulse rounded-xl bg-gray-50" />
+      <div className="mt-3 h-[66px] animate-pulse rounded-xl bg-gray-50" />
       <div className="mt-auto flex items-center gap-2 pt-4">
         <div className="h-6 w-16 animate-pulse rounded-full bg-gray-100" />
-        <div className="h-6 w-20 animate-pulse rounded-full bg-gray-100" />
         <div className="ml-auto h-10 w-16 animate-pulse rounded-md bg-gray-100" />
       </div>
     </div>
@@ -198,11 +227,7 @@ export function UserDashboard() {
   const { items, pagination, isLoading, error, refetch } = useItems(
     page,
     PAGE_LIMIT,
-    {
-      search: debouncedSearch,
-      departmentId,
-      locationId,
-    },
+    { search: debouncedSearch, departmentId, locationId },
   )
 
   const {
@@ -302,20 +327,11 @@ export function UserDashboard() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-xl font-semibold tracking-tight text-gray-900">
-          Dashboard
-        </h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Selamat datang, {user?.username ?? 'pengguna'}. Pilih barang yang
-          ingin Anda pinjam.
-        </p>
-      </header>
+      <DashboardHero username={user?.username ?? 'pengguna'} />
 
-      {/* Pencarian + filter */}
       <section
         aria-label="Filter barang"
-        className="rounded-xl border border-gray-200 bg-white p-4 shadow-xs"
+        className="relative z-10 mx-3 -mt-14 rounded-2xl border border-slate-200 bg-white p-3 shadow-lg sm:mx-6"
       >
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
@@ -330,7 +346,7 @@ export function UserDashboard() {
               onChange={(event) => handleSearchChange(event.target.value)}
               placeholder="Cari nama atau kode barang"
               aria-label="Cari barang"
-              className="min-h-10 w-full rounded-lg border border-gray-300 bg-white py-2 pr-3 pl-9 text-sm text-gray-900 shadow-xs transition-colors duration-150 placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 focus:outline-none motion-reduce:transition-none"
+              className="min-h-10 w-full rounded-lg border border-gray-300 bg-white py-2 pr-3 pl-9 text-sm text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 focus:outline-none"
             />
           </div>
 
@@ -340,7 +356,7 @@ export function UserDashboard() {
             aria-expanded={isFilterOpen}
             aria-controls="user-items-filter-panel"
             aria-label="Filter department dan lokasi"
-            className={`relative inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium shadow-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none motion-reduce:transition-none ${
+            className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none ${
               isFilterOpen || activeFilterCount > 0
                 ? 'border-blue-300 bg-blue-50 text-blue-700'
                 : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
@@ -370,7 +386,7 @@ export function UserDashboard() {
         {isFilterOpen ? (
           <div
             id="user-items-filter-panel"
-            className="mt-4 space-y-3 border-t border-gray-100 pt-4"
+            className="mt-3 space-y-3 border-t border-gray-100 pt-3"
           >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FilterField id="user-filter-department" label="Department">
@@ -402,27 +418,23 @@ export function UserDashboard() {
               </FilterField>
             </div>
 
-            {departmentsError || locationsError ? (
-              <div className="flex flex-col gap-1">
-                {departmentsError ? (
-                  <button
-                    type="button"
-                    onClick={refetchDepartments}
-                    className="text-left text-xs font-medium text-red-600 underline-offset-2 hover:underline"
-                  >
-                    Gagal memuat department. Coba lagi
-                  </button>
-                ) : null}
-                {locationsError ? (
-                  <button
-                    type="button"
-                    onClick={refetchLocations}
-                    className="text-left text-xs font-medium text-red-600 underline-offset-2 hover:underline"
-                  >
-                    Gagal memuat lokasi. Coba lagi
-                  </button>
-                ) : null}
-              </div>
+            {departmentsError ? (
+              <button
+                type="button"
+                onClick={refetchDepartments}
+                className="block text-xs font-medium text-red-600 hover:underline"
+              >
+                Gagal memuat department. Coba lagi
+              </button>
+            ) : null}
+            {locationsError ? (
+              <button
+                type="button"
+                onClick={refetchLocations}
+                className="block text-xs font-medium text-red-600 hover:underline"
+              >
+                Gagal memuat lokasi. Coba lagi
+              </button>
             ) : null}
           </div>
         ) : null}
@@ -455,25 +467,21 @@ export function UserDashboard() {
             ))}
           </div>
         ) : items.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-5">
-            <div className="flex flex-col items-center gap-2 py-8 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gray-100">
-                <PackageSearch
-                  className="h-6 w-6 text-gray-400"
-                  aria-hidden="true"
-                />
-              </span>
-              <p className="text-sm font-medium text-gray-900">
-                {hasActiveFilter
-                  ? 'Tidak ada barang yang cocok'
-                  : 'Belum ada barang'}
-              </p>
-              <p className="max-w-xs text-sm text-gray-500">
-                {hasActiveFilter
-                  ? 'Coba ubah kata kunci atau filter.'
-                  : 'Barang yang bisa dipinjam akan muncul di sini.'}
-              </p>
-            </div>
+          <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-gray-300 bg-white px-5 py-12 text-center">
+            <PackageSearch
+              className="h-8 w-8 text-gray-400"
+              aria-hidden="true"
+            />
+            <p className="text-sm font-medium text-gray-900">
+              {hasActiveFilter
+                ? 'Tidak ada barang yang cocok'
+                : 'Belum ada barang'}
+            </p>
+            <p className="max-w-xs text-sm text-gray-500">
+              {hasActiveFilter
+                ? 'Coba ubah kata kunci atau filter.'
+                : 'Barang yang bisa dipinjam akan muncul di sini.'}
+            </p>
           </div>
         ) : (
           <div className={GRID_CLASS}>
